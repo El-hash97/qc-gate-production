@@ -60,6 +60,12 @@ describe('casperSource', () => {
     expect(s.source).toBe('casper');
   });
 
+  it('uses the CASPER Total (same as the CASPER dashboard) when given', () => {
+    const withTotal = { ...summary, lines: { ...summary.lines, 2: { ...summary.lines[2], total: 15 } } };
+    const s = applyCasperSummary(base, withTotal as CasperSummary);
+    expect(getGrandTotal(s, 2)).toBe(15);
+  });
+
   it('manual mode totals are unchanged when there is no wait', () => {
     expect(getGrandTotal(base, 1)).toBe(27);
   });

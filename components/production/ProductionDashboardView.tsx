@@ -23,7 +23,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { findPic } from '@/utils/constants';
 import { exportShiftToExcel } from '@/utils/excelExport';
 import {
-  getOkTotal, getRepairTotal, getNgTotal, getWaitTotal, getRates,
+  getOkTotal, getRepairTotal, getNgTotal, getWaitTotal, getGrandTotal, getRates,
   getAchievementPercent, getProgressPercent, mergeCounts, mergeHourly,
 } from '@/utils/rates';
 import {
@@ -139,7 +139,7 @@ export function ProductionDashboardView({
   const wait = getWaitTotal(state, scope);
   const fromCasper = state.source === 'casper';
   const rates = getRates(state, scope);
-  const total = ok + repair + ng + wait;
+  const total = getGrandTotal(state, scope);
   const waitRate = total === 0 ? 0 : Math.round((wait / total) * 100);
   // "Semua" measures against the whole-shift target; each scoped view uses that
   // product group's own target (see the split Target fields on the Input page).
@@ -158,7 +158,7 @@ export function ProductionDashboardView({
     const pNg = getNgTotal(state, sc);
     const pRepair = getRepairTotal(state, sc);
     const pWait = getWaitTotal(state, sc);
-    const total = pOk + pNg + pRepair + pWait;
+    const total = getGrandTotal(state, sc);
     const okRate = total === 0 ? '—' : `${((pOk / total) * 100).toFixed(1).replace('.', ',')}%`;
     return { view: v, label: VIEW_OPTIONS.find((o) => o.value === v)!.label, ok: pOk, ng: pNg, repair: pRepair, wait: pWait, total, okRate };
   });

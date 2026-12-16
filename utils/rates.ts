@@ -21,6 +21,10 @@ export interface Counters {
   wait2?: number;
   wait3?: number;
   wait4?: number;
+  total1?: number;
+  total2?: number;
+  total3?: number;
+  total4?: number;
 }
 
 // Which line numbers a scope covers. Omitting it means "all lines", which
@@ -57,6 +61,11 @@ export function getWaitTotal(c: Counters, group?: RateScope): number {
 }
 
 export function getGrandTotal(c: Counters, group?: RateScope): number {
+  // Mode CASPER: Total dari CASPER, karena Repair di sana juga menghitung produk OK/NG yang pernah direpair.
+  const lines = linesFor(group);
+  if (lines.every((n) => typeof c[`total${n}` as keyof Counters] === 'number')) {
+    return lines.reduce((t, n) => t + (c[`total${n}` as keyof Counters] as number), 0);
+  }
   return getOkTotal(c, group) + getRepairTotal(c, group) + getNgTotal(c, group) + getWaitTotal(c, group);
 }
 

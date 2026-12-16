@@ -9,7 +9,7 @@ import type { EntryLog, HourlySnapshot, ProductionState } from './types';
  * Target, line stop, PIC, jam kerja (hourlyWindow), dll. tetap dari database web QC Gate.
  */
 
-export interface CasperLineCounts { ok: number; ng: number; repair: number; wait: number; lotOut: number }
+export interface CasperLineCounts { ok: number; ng: number; repair: number; total?: number; wait: number; lotOut: number }
 type Cat = 'ok' | 'ng' | 'repair' | 'wait' | 'lotOut';
 export interface CasperSummary {
   source: 'CASPER';
@@ -104,6 +104,8 @@ export function applyCasperSummary(state: ProductionState, s: CasperSummary): Pr
     ok2: L['2'].ok, ng2: L['2'].ng, repair2: L['2'].repair, wait2: L['2'].wait,
     ok3: L['3'].ok, ng3: L['3'].ng, repair3: L['3'].repair, wait3: L['3'].wait,
     ok4: L['4'].ok, ng4: L['4'].ng, repair4: L['4'].repair, wait4: L['4'].wait,
+    // Total = jumlah produk seperti kolom Total di Dashboard CASPER (Repair bisa tumpang tindih dengan OK/NG)
+    total1: L['1'].total, total2: L['2'].total, total3: L['3'].total, total4: L['4'].total,
     defectData, repairData, waitData,
     defectDataShaft, repairDataShaft, waitDataShaft,
     hourlyDataBc1: hb1, hourlyDataBc2: hb2, hourlyData: sumHours(hb1, hb2),

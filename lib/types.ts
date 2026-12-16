@@ -129,6 +129,11 @@ export interface ProductionState {
   wait2?: number;
   wait3?: number;
   wait4?: number;
+  // Total produk dari CASPER (sama dengan kolom Total Dashboard CASPER). Kosong = OK + Repair + NG + Wait.
+  total1?: number;
+  total2?: number;
+  total3?: number;
+  total4?: number;
   // Block Cylinder (BC 1TR + BC 2TR) breakdowns. Historically these held all
   // production, so older rows without the *Shaft siblings below still read
   // correctly as pure BC data.

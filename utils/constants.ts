@@ -1,4 +1,5 @@
 import type { CustomDefectType, DefectProduct, DefectTypeKind } from '@/lib/types';
+import { withBase } from './basePath';
 
 export const OVER_DIMENSI = 'Over Dimensi' as const;
 
@@ -127,8 +128,8 @@ export type ShiftTimeOption = (typeof SHIFT_TIMES)[number]['value'];
 // PIC / Group Leader per shift. `key` is what gets stored; `photo` is a
 // path under /public. Selecting a PIC also sets the shift.
 export const PICS = [
-  { key: 'suryo', name: 'SURYO HADI WIHARJO', shift: 'Shift Red', photo: '/pic/suryo.jpg' },
-  { key: 'koewatno', name: 'KOEWATNO', shift: 'Shift White', photo: '/pic/koewatno.jpg' },
+  { key: 'suryo', name: 'SURYO HADI WIHARJO', shift: 'Shift Red', photo: withBase('/pic/suryo.jpg') },
+  { key: 'koewatno', name: 'KOEWATNO', shift: 'Shift White', photo: withBase('/pic/koewatno.jpg') },
 ] as const;
 
 export type PicKey = (typeof PICS)[number]['key'];

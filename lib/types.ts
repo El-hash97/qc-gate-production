@@ -98,7 +98,7 @@ export interface ProductionState {
   // Day = 07:00–19:00, Night = 20:00–08:00 (1h per row). '' = belum dipilih (back-compat).
   shiftTime?: ShiftTime;
   operator: string;
-  // PIC / Group Leader key: 'suryo' | 'koewatno' | ''. Optional for
+  // PIC / Group Leader key: 'bernadiktus' | 'koewatno' (legacy: 'suryo') | ''. Optional for
   // back-compat; every read site defaults a missing value to ''.
   pic?: string;
   // Grand-shift target (kept as targetBc + targetCam + targetCrank). Older

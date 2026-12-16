@@ -34,7 +34,8 @@ function getClient(): postgres.Sql {
       // connection, and /api/live?page=overview runs exactly 5 in parallel. The
       // pooler shares its few real backends among these client connections.
       max: 10,
-      ssl: 'require',
+      // Postgres lokal di server CASPER tanpa TLS: DATABASE_SSL=disable. Cloud (Supabase/Neon): bawaan 'require'.
+      ssl: process.env.DATABASE_SSL === 'disable' ? false : 'require',
       idle_timeout: 20,
       connect_timeout: 15,
       types: { json: jsonType },

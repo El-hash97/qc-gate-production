@@ -127,14 +127,20 @@ export type ShiftTimeOption = (typeof SHIFT_TIMES)[number]['value'];
 // PIC / Group Leader per shift. `key` is what gets stored; `photo` is a
 // path under /public. Selecting a PIC also sets the shift.
 export const PICS = [
-  { key: 'suryo', name: 'SURYO HADI WIHARJO', shift: 'Shift Red', photo: '/pic/suryo.jpg' },
+  { key: 'bernadiktus', name: 'BERNADIKTUS Y.H', shift: 'Shift Red', photo: '/pic/bernadiktus.jpg' },
   { key: 'koewatno', name: 'KOEWATNO', shift: 'Shift White', photo: '/pic/koewatno.jpg' },
 ] as const;
 
 export type PicKey = (typeof PICS)[number]['key'];
 
+// Former PICs: no longer selectable, kept so saved history records that
+// stored their key still show the right name and photo.
+const FORMER_PICS = [
+  { key: 'suryo', name: 'SURYO HADI WIHARJO', shift: 'Shift Red', photo: '/pic/suryo.jpg' },
+] as const;
+
 export function findPic(key: string | undefined) {
-  return PICS.find((p) => p.key === key);
+  return PICS.find((p) => p.key === key) ?? FORMER_PICS.find((p) => p.key === key);
 }
 
 export type DefectType = (typeof DEFECT_TYPES)[number];

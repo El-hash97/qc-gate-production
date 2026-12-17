@@ -104,7 +104,7 @@ ALTER TABLE history ADD COLUMN IF NOT EXISTS hourly_data_crank JSONB NOT NULL DE
 ALTER TABLE production_state ADD COLUMN IF NOT EXISTS line_stops JSONB NOT NULL DEFAULT '[]';
 ALTER TABLE history ADD COLUMN IF NOT EXISTS line_stops JSONB NOT NULL DEFAULT '[]';
 
--- PIC / Group Leader key ('suryo' | 'koewatno' | '').
+-- PIC / Group Leader key ('bernadiktus' | 'koewatno' (legacy: 'suryo') | '').
 ALTER TABLE production_state ADD COLUMN IF NOT EXISTS pic TEXT NOT NULL DEFAULT '';
 ALTER TABLE history ADD COLUMN IF NOT EXISTS pic TEXT NOT NULL DEFAULT '';
 

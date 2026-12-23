@@ -9,6 +9,7 @@ import { SEGMENTS, segmentSeconds, type StationId } from '@/utils/finishingFlow'
 import { stopLabel } from '@/utils/lineStop';
 import { PINS, type PinId } from '@/utils/stationPinData';
 import styles from './VisualPanels.module.css';
+import { withBase } from '@/utils/basePath';
 
 // Glass panels floating over the 3D line. Every panel can be folded (–) or
 // hidden (×). The settings menu has three switches — the panels, the 3D pins
@@ -277,7 +278,7 @@ export function VisualPanels({ data, running, busy, now, onSelectStation, onSele
         <Panel {...p('product')}>
           {/* the picture turns by itself; the button over it opens the card (an iframe can't sit inside a button) */}
           <div className={styles.product}>
-            <iframe className={styles.productFrame} src={`/stations/product-panel.html?theme=${theme}`}
+            <iframe className={styles.productFrame} src={withBase(`/stations/product-panel.html?theme=${theme}`)}
               title="BC 2TR cylinder block" tabIndex={-1} loading="lazy" />
             <button type="button" className={styles.productOpen} aria-label="Open Product, the BC 2TR cylinder block"
               onClick={onSelectProduct} />

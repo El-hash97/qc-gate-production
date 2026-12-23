@@ -203,6 +203,10 @@
 .kpiOk { border-left-color: var(--accent-green); }
 .kpiRepair { border-left-color: var(--accent-orange); }
 .kpiNg { border-left-color: var(--accent-red); }
+/* Mode sumber CASPER: kartu ke-5 Wait Judgement */
+.kpiWait { border-left-color: #6366f1; }
+.kpiRow.kpiRow5 { grid-template-columns: repeat(5, 1fr); }
+.sourceError { margin-bottom: 12px; padding: 10px 14px; border-radius: var(--radius-md); background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; font-size: 13px; font-weight: 600; }
 
 .kpiLabel {
   font-size: 11px;
@@ -471,4 +475,5 @@
 .breakdownTable td { font-variant-numeric: tabular-nums; }
 .breakdownNg { color: var(--danger, #ef4444); }
 .breakdownRepair { color: var(--warning, #f59e0b); }
+.breakdownWait { color: #6366f1; }
 .breakdownActive td { background: rgba(255, 255, 255, 0.05); }

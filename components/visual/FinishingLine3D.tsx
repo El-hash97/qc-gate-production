@@ -26,6 +26,7 @@ import type { Theme } from '@/hooks/useTheme';
 import type { LineStop } from '@/lib/types';
 import { stopsAt } from '@/utils/lineStop';
 import { stopLevel } from '@/utils/stopHistory';
+import { withBase } from '@/utils/basePath';
 
 const BLOCK_COLORS: Record<BlockColor, number> = {
   raw: 0x9ca3af, ok: 0x22c55e, repair: 0xf59e0b, ng: 0xdc2626,
@@ -394,7 +395,7 @@ export default function FinishingLine3D({
     let mixer: THREE.AnimationMixer | null = null;
     // Clips owned by a station segment move with that station's block.
     let stations: ReturnType<typeof createStationAnim>[] = [];
-    const draco = new DRACOLoader().setDecoderPath('/draco/');
+    const draco = new DRACOLoader().setDecoderPath(withBase('/draco/'));
     // Per-machine copies of the plant geometry; each machine's materials are its own so one can be tinted.
     const machines: { id: string; mats: { m: THREE.MeshStandardMaterial; color: THREE.Color; emissive: THREE.Color }[] }[] = [];
     const tinted = new Map<string, string>();

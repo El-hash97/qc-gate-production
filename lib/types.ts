@@ -124,6 +124,16 @@ export interface ProductionState {
   ok4?: number;
   repair4?: number;
   ng4?: number;
+  // Wait For Judgement per line (mode sumber CASPER, lib/casperSource.ts). Optional; every read site defaults to 0.
+  wait1?: number;
+  wait2?: number;
+  wait3?: number;
+  wait4?: number;
+  // Total produk dari CASPER (sama dengan kolom Total Dashboard CASPER). Kosong = OK + Repair + NG + Wait.
+  total1?: number;
+  total2?: number;
+  total3?: number;
+  total4?: number;
   // Block Cylinder (BC 1TR + BC 2TR) breakdowns. Historically these held all
   // production, so older rows without the *Shaft siblings below still read
   // correctly as pure BC data.
@@ -171,6 +181,12 @@ export interface ProductionState {
   // '' on every shift reset; not archived to history.
   pinnedHour?: string;
   savedAt: string;
+  // Mode sumber CASPER: defect produk Wait For Judgement (BC / Cam+Crank), asal data, dan pesan bila CASPER
+  // tidak bisa dihubungi. Tidak disimpan ke database web QC Gate.
+  waitData?: Record<string, number>;
+  waitDataShaft?: Record<string, number>;
+  source?: 'casper' | 'manual';
+  sourceError?: string;
 }
 
 export interface HistoryRecord extends ProductionState {

@@ -1,6 +1,7 @@
 import { sql } from './db';
 import { DEFAULT_CYCLE_TIME_SEC } from '@/utils/oee';
 import type { EntryLog, HourlySnapshot, HourWindow, LineStop, ProductionState } from './types';
+import { isCasperSource, withCasperData } from './casperSource';
 
 interface ProductionStateRow {
   date: string;
@@ -93,7 +94,10 @@ function rowToState(row: ProductionStateRow): ProductionState {
 export async function getProductionState(): Promise<ProductionState | null> {
   const rows = (await sql`SELECT * FROM production_state WHERE id = 1`) as ProductionStateRow[];
   const row = rows[0];
-  return row ? rowToState(row) : null;
+  if (!row) return null;
+  const state = rowToState(row);
+  // Mode sumber CASPER: angka produksi dari CASPER, sisanya (target, line stop, PIC, ...) dari database ini
+  return isCasperSource() ? withCasperData(state) : state;
 }
 
 const COUNTER_FIELDS = [

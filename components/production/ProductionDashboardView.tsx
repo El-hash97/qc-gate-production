@@ -23,7 +23,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { findPic } from '@/utils/constants';
 import { exportShiftToExcel } from '@/utils/excelExport';
 import {
-  getOkTotal, getRepairTotal, getNgTotal, getRates,
+  getOkTotal, getRepairTotal, getNgTotal, getWaitTotal, getGrandTotal, getRates,
   getAchievementPercent, getProgressPercent, mergeCounts, mergeHourly,
 } from '@/utils/rates';
 import {
@@ -135,7 +135,12 @@ export function ProductionDashboardView({
   const ok = getOkTotal(state, scope);
   const repair = getRepairTotal(state, scope);
   const ng = getNgTotal(state, scope);
+  // Wait For Judgement: hanya ada di mode sumber CASPER (lib/casperSource.ts); manual selalu 0 dan kartunya tidak tampil.
+  const wait = getWaitTotal(state, scope);
+  const fromCasper = state.source === 'casper';
   const rates = getRates(state, scope);
+  const total = getGrandTotal(state, scope);
+  const waitRate = total === 0 ? 0 : Math.round((wait / total) * 100);
   // "Semua" measures against the whole-shift target; each scoped view uses that
   // product group's own target (see the split Target fields on the Input page).
   const scopedTarget = view === 'all' ? state.target
@@ -152,9 +157,10 @@ export function ProductionDashboardView({
     const pOk = getOkTotal(state, sc);
     const pNg = getNgTotal(state, sc);
     const pRepair = getRepairTotal(state, sc);
-    const total = pOk + pNg + pRepair;
+    const pWait = getWaitTotal(state, sc);
+    const total = getGrandTotal(state, sc);
     const okRate = total === 0 ? '—' : `${((pOk / total) * 100).toFixed(1).replace('.', ',')}%`;
-    return { view: v, label: VIEW_OPTIONS.find((o) => o.value === v)!.label, ok: pOk, ng: pNg, repair: pRepair, total, okRate };
+    return { view: v, label: VIEW_OPTIONS.find((o) => o.value === v)!.label, ok: pOk, ng: pNg, repair: pRepair, wait: pWait, total, okRate };
   });
 
   // Memoised so an unchanged background poll (react-query keeps the same
@@ -395,10 +401,14 @@ export function ProductionDashboardView({
         </div>
       </div>
 
-      <div className={styles.kpiRow}>
+      {fromCasper && state.sourceError && (
+        <div className={styles.sourceError} role="alert">Data CASPER tidak bisa dibaca ({state.sourceError}). Angka produksi sementara kosong.</div>
+      )}
+
+      <div className={`${styles.kpiRow} ${fromCasper ? styles.kpiRow5 : ''}`}>
         <div className={`${styles.kpiCard} ${styles.kpiTotal}`}>
           <div className={styles.kpiLabel}>Total Produksi</div>
-          <div className={styles.kpiValue}>{ok + repair + ng}</div>
+          <div className={styles.kpiValue}>{total}</div>
           <div className={styles.kpiPct}>{achievement}% dari target</div>
         </div>
         <div className={`${styles.kpiCard} ${styles.kpiOk}`}>
@@ -416,6 +426,13 @@ export function ProductionDashboardView({
           <div className={styles.kpiValue}>{ng}</div>
           <div className={styles.kpiPct}>{rates.ngRate}%</div>
         </div>
+        {fromCasper && (
+          <div className={`${styles.kpiCard} ${styles.kpiWait}`}>
+            <div className={styles.kpiLabel}>Wait Judgement</div>
+            <div className={styles.kpiValue}>{wait}</div>
+            <div className={styles.kpiPct}>{waitRate}%</div>
+          </div>
+        )}
       </div>
 
       <div className={styles.progressStrip}>
@@ -433,7 +450,7 @@ export function ProductionDashboardView({
           <table className={styles.breakdownTable}>
             <thead>
               <tr>
-                <th>Produk</th><th>Total</th><th>OK</th><th>NG</th><th>Repair</th><th>OK Rate</th>
+                <th>Produk</th><th>Total</th><th>OK</th><th>NG</th><th>Repair</th>{fromCasper && <th>Wait</th>}<th>OK Rate</th>
               </tr>
             </thead>
             <tbody>
@@ -444,6 +461,7 @@ export function ProductionDashboardView({
                   <td>{row.ok}</td>
                   <td className={styles.breakdownNg}>{row.ng}</td>
                   <td className={styles.breakdownRepair}>{row.repair}</td>
+                  {fromCasper && <td className={styles.breakdownWait}>{row.wait}</td>}
                   <td>{row.okRate}</td>
                 </tr>
               ))}

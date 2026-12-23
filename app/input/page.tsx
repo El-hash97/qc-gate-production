@@ -356,6 +356,7 @@ export default function InputPage() {
             type="date"
             className={styles.toolbarInput}
             value={current.date}
+            disabled={fromCasper}
             onChange={(event) => commit({ date: event.target.value })}
           />
         </label>
@@ -375,6 +376,7 @@ export default function InputPage() {
           <select
             className={styles.toolbarSelect}
             value={current.shift}
+            disabled={fromCasper}
             onChange={(event) => commit({ shift: event.target.value })}
           >
             {SHIFTS.map((shift) => <option key={shift} value={shift}>{shift}</option>)}
@@ -385,6 +387,7 @@ export default function InputPage() {
           <select
             className={styles.toolbarSelect}
             value={current.shiftTime ?? ''}
+            disabled={fromCasper}
             onChange={(event) => {
               if (isLoading) return;
               const v = event.target.value as ShiftTime | '';
@@ -420,7 +423,7 @@ export default function InputPage() {
       <section className={styles.productSection}>
         {fromCasper && (
           <div role="note" style={{ margin: '0 0 16px', padding: '12px 16px', borderRadius: 10, background: '#eef2ff', color: '#3730a3', border: '1px solid #c7d2fe', fontSize: 14, fontWeight: 600 }}>
-            OK / NG / Repair diinput di CASPER (QC Gate 2 Input dan Finishing Cam/Crank) dan tampil otomatis di Dashboard. Halaman ini hanya untuk target, line stop, dan data shift.
+            OK / NG / Repair diinput di CASPER (QC Gate 2 Input dan Finishing Cam/Crank) dan tampil otomatis di Dashboard. Tanggal dan shift juga mengikuti CASPER. Halaman ini hanya untuk target, line stop, PIC, dan operator.
           </div>
         )}
         {/* BC 1TR and BC 2TR share one target (see per-group-targets), so their

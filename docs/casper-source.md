@@ -31,11 +31,20 @@ Sisi CASPER ada di repo `casper-react-node`, branch `team1/feat/qcgate-link`, do
 | `FINAL_JUDGEMENT` 1 / 2 / 3 / 4 | OK / NG / Repair / Wait |
 | `FINAL_JUDGEMENT` 5 (Lot Out) | **diabaikan** (keputusan tim) |
 | Defect + lokasi | `"Kake-Rear"` (nama dan lokasi, keputusan tim) |
-| `Shift Red` / `Shift White` (shift di web ini) | `R` / `W` |
-| `date` (YYYY-MM-DD, di web ini) | `dd.MM.yyyy`. Kalau kosong, dipakai hari produksi sekarang (pergantian hari jam 07:00). |
+| Tanggal dan shift | otomatis, lihat bagian berikutnya |
 | jam input CASPER | baris `HH:00` di tabel Hourly |
 
-## Pemasangan di server CASPER (dikerjakan pemilik)
+## Tanggal, shift, dan arsip otomatis
+
+Di mode CASPER, tanggal, shift, dan jam kerja (Day/Night) tidak dipilih di `/input` (kolomnya terkunci):
+
+- **Tanggal dan Day/Night** dari jam server sejak pergantian terakhir (07:10 / 19:50 WIB). Shift malam memakai tanggal saat shift itu dimulai, sama dengan hari produksi CASPER.
+- **Red/White** dari kode shift terbanyak pada input CASPER di paruh hari itu. Untuk malam, kode shift siang (lembur) dikesampingkan; belum ada input = kebalikan shift siang. `CURRENT_SHIFT` CASPER tidak dipakai karena ditukar Sabtu 22:00, di tengah shift malam.
+- **Arsip** saat pergantian shift membaca angka shift yang **baru selesai**. Bila CASPER tidak terbaca, reset ditunda dan dicoba lagi, supaya riwayat tidak hilang.
+
+Batasan: input antara 07:00 dan 07:10 masuk hari produksi baru, jadi tidak ikut arsip shift malam. Bila web mati melewati lebih dari satu pergantian shift, hanya shift terakhir yang diarsipkan (data lengkap tetap di CASPER).
+
+## Pemasangan di server CASPER tanpa Docker (dikerjakan pemilik)
 
 1. Pasang **PostgreSQL 16** di server CASPER, lalu buat database `qcgate` dan user khusus.
 2. Di folder web QC Gate, buat file `.env.local`:

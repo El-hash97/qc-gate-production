@@ -1,4 +1,5 @@
 import type { EntryLog, HourlySnapshot, ProductionState } from './types';
+import { latestCutoff } from '@/utils/shiftReset';
 
 /*
  * Mode sumber CASPER: angka OK/NG/Repair/Wait, defect, dan per jam diambil dari CASPER
@@ -6,6 +7,7 @@ import type { EntryLog, HourlySnapshot, ProductionState } from './types';
  * bukan dari penghitung yang ditekan di /input. Jadi operator cukup input sekali di CASPER.
  *
  * Aktif bila CASPER_API_URL diisi. Kunci: CASPER_API_KEY (= QCGATE_LINK_KEY di backend CASPER).
+ * Tanggal dan shift otomatis (casperPeriod, activeShiftCode), jadi tidak perlu dipilih di /input.
  * Target, line stop, PIC, jam kerja (hourlyWindow), dll. tetap dari database web QC Gate.
  */
 
@@ -24,12 +26,31 @@ export function isCasperSource(): boolean {
   return !!process.env.CASPER_API_URL;
 }
 
-// 'Shift Red' / 'Shift White' -> 'R' / 'W' (kosong = semua shift)
-export function casperShift(shift: string): string {
-  const s = (shift || '').toLowerCase();
-  if (s.includes('red')) return 'R';
-  if (s.includes('white')) return 'W';
-  return '';
+type Half = 'day' | 'night';
+
+// Shift yang berjalan pada saat `at`: sejak pergantian terakhir (07:10 / 19:50 WIB, utils/shiftReset.ts).
+// date = hari produksi CASPER (mulai 07:00), jadi shift malam memakai tanggal saat shift itu dimulai.
+export function casperPeriod(at: Date): { date: string; half: Half } {
+  const wib = new Date(latestCutoff(at).getTime() + 7 * 60 * 60 * 1000);
+  return { date: wib.toISOString().slice(0, 10), half: wib.getUTCHours() < 12 ? 'day' : 'night' };
+}
+
+// Kode shift (R/W) yang bekerja di paruh hari itu, dibaca dari jam input di CASPER. CURRENT_SHIFT di TB_M_SYSTEM tidak
+// dipakai: ditukar tiap Sabtu 22:00 (di tengah shift malam) oleh job yang mati di server uji.
+export function activeShiftCode(hourly: CasperSummary['hourly'], half: Half): string {
+  const codes = (h: Half) => {
+    const n: Record<string, number> = {};
+    for (const r of hourly) {
+      const code = (r.shift || '').trim();
+      if (code && (r.hour >= 7 && r.hour < 20 ? 'day' : 'night') === h) addCount(n, code, r.qty);
+    }
+    return Object.keys(n).sort((a, b) => n[b] - n[a]);
+  };
+  const other = (c?: string) => (c === 'R' ? 'W' : c === 'W' ? 'R' : '');
+  const day = codes('day'), night = codes('night');
+  if (half === 'day') return day[0] ?? other(night[0]);
+  // malam: lembur shift siang bisa ikut terinput setelah 20:00, jadi dahulukan kode yang bukan shift siang
+  return night.find((c) => c !== day[0]) ?? night[0] ?? other(day[0]);
 }
 
 // 'YYYY-MM-DD' (tanggal di web QC Gate) -> 'dd.MM.yyyy' (CASPER); lainnya = hari produksi sekarang
@@ -116,11 +137,16 @@ export function applyCasperSummary(state: ProductionState, s: CasperSummary): Pr
   };
 }
 
-/** State dengan angka dari CASPER; bila CASPER tidak bisa dihubungi, angka dikosongkan dan sourceError diisi. */
-export async function withCasperData(state: ProductionState): Promise<ProductionState> {
+/** State shift yang berjalan pada saat `at`, dengan angka dari CASPER; bila CASPER tidak bisa dihubungi, angka dikosongkan dan sourceError diisi. */
+export async function withCasperData(stored: ProductionState, at: Date): Promise<ProductionState> {
+  const { date, half } = casperPeriod(at);
+  const state: ProductionState = { ...stored, date, shiftTime: half };
   try {
-    const summary = await fetchCasperSummary(casperDate(state.date), casperShift(state.shift));
-    return applyCasperSummary(state, summary);
+    const all = await fetchCasperSummary(casperDate(date), '');
+    const code = activeShiftCode(all.hourly, half);
+    if (!code) return applyCasperSummary(state, all); // belum ada input sama sekali di hari produksi ini
+    const summary = await fetchCasperSummary(casperDate(date), code);
+    return applyCasperSummary({ ...state, shift: code === 'W' ? 'Shift White' : 'Shift Red' }, summary);
   } catch (e) {
     const empty = { ok: 0, ng: 0, repair: 0, wait: 0, lotOut: 0 };
     const blank: CasperSummary = { source: 'CASPER', date: '', shift: '', lines: { 1: empty, 2: empty, 3: empty, 4: empty }, defects: [], hourly: [] };

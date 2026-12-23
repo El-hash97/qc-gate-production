@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { applyCasperSummary, casperDate, casperShift, type CasperSummary } from '@/lib/casperSource';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { activeShiftCode, applyCasperSummary, casperDate, casperPeriod, withCasperData, type CasperSummary } from '@/lib/casperSource';
 import { getGrandTotal, getWaitTotal } from '@/utils/rates';
 import type { ProductionState } from '@/lib/types';
 
@@ -32,10 +32,38 @@ const summary: CasperSummary = {
 };
 
 describe('casperSource', () => {
-  it('maps shift and date to CASPER format', () => {
-    expect(casperShift('Shift Red')).toBe('R');
-    expect(casperShift('Shift White')).toBe('W');
-    expect(casperShift('')).toBe('');
+  afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+  it('takes production date and shift half from the last changeover', () => {
+    expect(casperPeriod(new Date('2026-12-23T03:00:00Z'))).toEqual({ date: '2026-12-23', half: 'day' }); // 10:00 WIB
+    expect(casperPeriod(new Date('2026-12-23T14:00:00Z'))).toEqual({ date: '2026-12-23', half: 'night' }); // 21:00
+    expect(casperPeriod(new Date('2026-12-23T20:00:00Z'))).toEqual({ date: '2026-12-23', half: 'night' }); // 03:00 tgl 24
+    expect(casperPeriod(new Date('2026-12-24T00:09:00Z'))).toEqual({ date: '2026-12-23', half: 'night' }); // 07:09 tgl 24
+  });
+
+  it('reads the working shift from the input hours', () => {
+    const h = (shift: string, hour: number, qty: number) => ({ line: 1, shift, category: 'ok' as const, hour, qty });
+    expect(activeShiftCode([h('W', 8, 5)], 'day')).toBe('W');
+    expect(activeShiftCode([h('R', 8, 50)], 'night')).toBe('W'); // malam belum input
+    expect(activeShiftCode([h('R', 8, 50), h('R', 20, 9), h('W', 21, 1)], 'night')).toBe('W'); // lembur Red
+    expect(activeShiftCode([h('R', 8, 50), h('R', 20, 9)], 'night')).toBe('R');
+    expect(activeShiftCode([h('R', 23, 4)], 'night')).toBe('R');
+    expect(activeShiftCode([], 'day')).toBe('');
+  });
+
+  it('fills date and shift by itself, ignoring what is stored', async () => {
+    vi.stubEnv('CASPER_API_URL', 'http://casper.test');
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (u: URL) => {
+      urls.push(u.search);
+      return new Response(JSON.stringify({ ...summary, hourly: [{ line: 1, shift: 'W', category: 'ok', hour: 21, qty: 3 }] }));
+    });
+    const s = await withCasperData({ ...base, date: '', shift: 'Shift Red' }, new Date('2026-12-23T20:00:00Z'));
+    expect([s.date, s.shift, s.shiftTime, s.sourceError]).toEqual(['2026-12-23', 'Shift White', 'night', '']);
+    expect(urls).toEqual(['?date=23.12.2026', '?date=23.12.2026&shift=W']);
+  });
+
+  it('maps the date to CASPER format', () => {
     expect(casperDate('2026-12-01')).toBe('01.12.2026');
     expect(casperDate('')).toBe('');
   });

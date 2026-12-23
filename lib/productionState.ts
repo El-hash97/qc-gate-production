@@ -91,13 +91,13 @@ function rowToState(row: ProductionStateRow): ProductionState {
   };
 }
 
-export async function getProductionState(): Promise<ProductionState | null> {
+export async function getProductionState(at: Date = new Date()): Promise<ProductionState | null> {
   const rows = (await sql`SELECT * FROM production_state WHERE id = 1`) as ProductionStateRow[];
   const row = rows[0];
   if (!row) return null;
   const state = rowToState(row);
   // Mode sumber CASPER: angka produksi dari CASPER, sisanya (target, line stop, PIC, ...) dari database ini
-  return isCasperSource() ? withCasperData(state) : state;
+  return isCasperSource() ? withCasperData(state, at) : state;
 }
 
 const COUNTER_FIELDS = [

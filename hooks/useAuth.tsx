@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { BASE_PATH } from '@/utils/basePath';
 
 // NOTE: this is a privacy gate, not real security. The credentials live in
 // this client-side bundle, so anyone who opens devtools/view-source can read
@@ -18,6 +19,9 @@ const VALID_USERNAME = 'finishing';
 const VALID_PASSWORD = 'toyota@1';
 
 const AUTH_STORAGE_KEY = 'qc-auth';
+
+// Di server CASPER (/qcgate) pengguna sudah login CASPER (backend/src/qcgateProxy.js), jadi tidak ada login kedua di sini.
+const CASPER_LOGIN = BASE_PATH !== '';
 
 interface AuthContextValue {
   authed: boolean;
@@ -88,7 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const closeLoginModal = useCallback(() => setLoginModalOpen(false), []);
 
   return (
-    <AuthContext.Provider value={{ authed, mounted, loginModalOpen, openLoginModal, closeLoginModal, login, logout }}>
+    <AuthContext.Provider value={{ authed: authed || CASPER_LOGIN, mounted, loginModalOpen, openLoginModal, closeLoginModal, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

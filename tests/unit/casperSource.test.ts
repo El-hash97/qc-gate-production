@@ -56,10 +56,11 @@ describe('casperSource', () => {
     const urls: string[] = [];
     vi.stubGlobal('fetch', async (u: URL) => {
       urls.push(u.search);
-      return new Response(JSON.stringify({ ...summary, hourly: [{ line: 1, shift: 'W', category: 'ok', hour: 21, qty: 3 }] }));
+      return new Response(JSON.stringify({ ...summary, operators: ['Budi', 'Sari'], hourly: [{ line: 1, shift: 'W', category: 'ok', hour: 21, qty: 3 }] }));
     });
     const s = await withCasperData({ ...base, date: '', shift: 'Shift Red' }, new Date('2026-12-23T20:00:00Z'));
     expect([s.date, s.shift, s.shiftTime, s.sourceError]).toEqual(['2026-12-23', 'Shift White', 'night', '']);
+    expect([s.pic, s.operator]).toEqual(['koewatno', 'Budi, Sari']);
     expect(urls).toEqual(['?date=23.12.2026', '?date=23.12.2026&shift=W']);
   });
 

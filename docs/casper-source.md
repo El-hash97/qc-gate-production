@@ -18,7 +18,7 @@ Sisi CASPER ada di repo `casper-react-node`, branch `team1/feat/qcgate-link`, do
 
 | Commit | Isi |
 |---|---|
-| `feat(casper)` | `lib/casperSource.ts`: kalau `CASPER_API_URL` diisi, `getProductionState()` mengganti `ok1..ng4`, `wait1..4`, `defectData`/`repairData`/`waitData` (BC dan Shaft), `hourlyData*`, dan `entryLogs` dengan data CASPER. Target, line stop, PIC, jam kerja, dan cycle time tetap dari database ini. `DATABASE_SSL=disable` untuk Postgres lokal. |
+| `feat(casper)` | `lib/casperSource.ts`: kalau `CASPER_API_URL` diisi, `getProductionState()` mengganti `ok1..ng4`, `wait1..4`, `defectData`/`repairData`/`waitData` (BC dan Shaft), `hourlyData*`, dan `entryLogs` dengan data CASPER. Target, line stop, jam kerja, dan cycle time tetap dari database ini; PIC dan operator juga dari CASPER (lihat Menu Input). `DATABASE_SSL=disable` untuk Postgres lokal. |
 | `feat(dashboard)` | Kartu **Wait Judgement**, kolom Wait di Rincian per produk, Total yang ikut menghitung Wait, dan peringatan merah bila CASPER tidak bisa dibaca. Semuanya hanya tampil di mode CASPER. |
 | `feat(input)` | Di mode CASPER, penghitung OK/NG/Repair di `/input` disembunyikan dan diganti catatan. Target, line stop, dan data shift tetap bisa diisi. |
 | `feat(deploy)` | `basePath` diambil dari `QCGATE_BASE_PATH` (`/qcgate`). `fetch('/api/...')` dan file `public/` ikut diberi basePath. Kalau variabel ini kosong, misalnya di Vercel, tidak ada yang berubah. |
@@ -33,6 +33,12 @@ Sisi CASPER ada di repo `casper-react-node`, branch `team1/feat/qcgate-link`, do
 | Defect + lokasi | `"Kake-Rear"` (nama dan lokasi, keputusan tim) |
 | Tanggal dan shift | otomatis, lihat bagian berikutnya |
 | jam input CASPER | baris `HH:00` di tabel Hourly |
+
+## Menu Input dan login
+
+- Di bawah `/qcgate` tidak ada login kedua: pengguna sudah login CASPER, jadi Input, History, dan Master Data langsung terbuka (`hooks/useAuth.tsx`). Versi Vercel tetap memakai login lama.
+- Menu Input menampilkan OK / NG / Repair, tanggal, shift, PIC, dan operator dari CASPER, hanya baca. PIC = PIC shift itu di `PICS` (`utils/constants.ts`); operator = nama MP yang menginput (`operators` di API CASPER).
+- Yang tetap diisi di sini: target, CT, dan line stop, karena CASPER belum punya datanya.
 
 ## Tanggal, shift, dan arsip otomatis
 

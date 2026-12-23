@@ -1,5 +1,6 @@
 import type { EntryLog, HourlySnapshot, ProductionState } from './types';
 import { latestCutoff } from '@/utils/shiftReset';
+import { PICS } from '@/utils/constants';
 
 /*
  * Mode sumber CASPER: angka OK/NG/Repair/Wait, defect, dan per jam diambil dari CASPER
@@ -8,7 +9,8 @@ import { latestCutoff } from '@/utils/shiftReset';
  *
  * Aktif bila CASPER_API_URL diisi. Kunci: CASPER_API_KEY (= QCGATE_LINK_KEY di backend CASPER).
  * Tanggal dan shift otomatis (casperPeriod, activeShiftCode), jadi tidak perlu dipilih di /input.
- * Target, line stop, PIC, jam kerja (hourlyWindow), dll. tetap dari database web QC Gate.
+ * PIC mengikuti shift, operator = nama MP yang menginput di CASPER.
+ * Target, line stop, jam kerja (hourlyWindow), dll. tetap dari database web QC Gate.
  */
 
 export interface CasperLineCounts { ok: number; ng: number; repair: number; total?: number; wait: number; lotOut: number }
@@ -20,6 +22,7 @@ export interface CasperSummary {
   lines: Record<'1' | '2' | '3' | '4', CasperLineCounts>;
   defects: { line: number; shift: string; category: Cat; name: string; location: string | null; qty: number }[];
   hourly: { line: number; shift: string; category: Cat; hour: number; qty: number }[];
+  operators?: string[]; // nama MP, terbanyak dulu
 }
 
 export function isCasperSource(): boolean {
@@ -146,7 +149,12 @@ export async function withCasperData(stored: ProductionState, at: Date): Promise
     const code = activeShiftCode(all.hourly, half);
     if (!code) return applyCasperSummary(state, all); // belum ada input sama sekali di hari produksi ini
     const summary = await fetchCasperSummary(casperDate(date), code);
-    return applyCasperSummary({ ...state, shift: code === 'W' ? 'Shift White' : 'Shift Red' }, summary);
+    const shift = code === 'W' ? 'Shift White' : 'Shift Red';
+    return applyCasperSummary({
+      ...state, shift,
+      pic: PICS.find((p) => p.shift === shift)?.key ?? '',
+      operator: summary.operators?.join(', ') || state.operator,
+    }, summary);
   } catch (e) {
     const empty = { ok: 0, ng: 0, repair: 0, wait: 0, lotOut: 0 };
     const blank: CasperSummary = { source: 'CASPER', date: '', shift: '', lines: { 1: empty, 2: empty, 3: empty, 4: empty }, defects: [], hourly: [] };

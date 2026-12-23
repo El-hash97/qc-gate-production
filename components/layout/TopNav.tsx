@@ -100,7 +100,8 @@ export function TopNav() {
         )}
       </nav>
       <div className={styles.rightControls}>
-        <button
+        {/* Di server CASPER login/logout lewat CASPER */}
+        {!BASE_PATH && <button
           type="button"
           className={authed ? `${styles.authButton} ${styles.authButtonActive}` : styles.authButton}
           onClick={authed ? logout : openLoginModal}
@@ -108,7 +109,7 @@ export function TopNav() {
           title={authed ? 'Logout' : 'Login'}
         >
           <PersonIcon />
-        </button>
+        </button>}
         <button
           type="button"
           className={styles.themeToggle}

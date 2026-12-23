@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getProductionState } from '@/lib/productionState';
-import { launchPdfBrowser } from '@/lib/pdfBrowser';
+import { launchPdfBrowser, printUrl } from '@/lib/pdfBrowser';
 import { pdfFileName } from '@/utils/pdfExport';
 import type { DashboardView } from '@/components/production/ProductionDashboardView';
 
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
     browser = await launchPdfBrowser();
     const page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 900 });
-    await page.goto(`${request.nextUrl.origin}/print/dashboard?view=${view}`, {
+    await page.goto(printUrl(request.nextUrl.origin, `/print/dashboard?view=${view}`), {
       // networkidle2, not networkidle0: chart/data fetches settle in waves,
       // and a single straggler must not fail the whole export.
       waitUntil: 'networkidle2',

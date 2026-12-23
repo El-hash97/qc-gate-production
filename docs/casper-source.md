@@ -44,6 +44,10 @@ Di mode CASPER, tanggal, shift, dan jam kerja (Day/Night) tidak dipilih di `/inp
 
 Batasan: input antara 07:00 dan 07:10 masuk hari produksi baru, jadi tidak ikut arsip shift malam. Bila web mati melewati lebih dari satu pergantian shift, hanya shift terakhir yang diarsipkan (data lengkap tetap di CASPER).
 
+## Pemasangan dengan Docker (VPS uji)
+
+`Dockerfile` di repo ini dipakai service `qcgate` di `docker-compose.yaml` repo `casper-react-node`. `scripts/start-container.sh` membuat tabel, lalu menjalankan web dan pemeriksa reset shift tiap menit (pengganti cron Vercel). PDF memakai Chromium dari paket sistem. Langkah dan env: `docs/deploy-vps.md` bagian 3c di repo CASPER.
+
 ## Pemasangan di server CASPER tanpa Docker (dikerjakan pemilik)
 
 1. Pasang **PostgreSQL 16** di server CASPER, lalu buat database `qcgate` dan user khusus.

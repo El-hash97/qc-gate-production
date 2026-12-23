@@ -1,5 +1,6 @@
 import type { StationId } from './finishingFlow';
 import type { StationDetail } from '@/station-kit/react/StationCard';
+import { withBase } from './basePath';
 
 export type { StationDetail };
 
@@ -12,10 +13,10 @@ export const STATION_DETAILS: Partial<Record<StationId, StationDetail>> = {
   baritori: {
     title: 'Baritori',
     subtitle: 'Deburring',
-    image: { light: '/stations/baritori-light.svg', dark: '/stations/baritori-dark.svg' },
-    live: '/stations/baritori-live.html',
-    play: '/stations/baritori-3d.html',
-    video: '/videos/baritori.mp4',
+    image: { light: withBase('/stations/baritori-light.svg'), dark: withBase('/stations/baritori-dark.svg') },
+    live: withBase('/stations/baritori-live.html'),
+    play: withBase('/stations/baritori-3d.html'),
+    video: withBase('/videos/baritori.mp4'),
     description: [
       'Post yang berfungsi untuk cleaning sisa pasir block cylinder dari proses Barashi (Moulding), dengan cara digetarkan pada pressure tertentu.',
     ],
@@ -29,10 +30,10 @@ export const STATION_DETAILS: Partial<Record<StationId, StationDetail>> = {
   hsb05: {
     title: 'HSB05',
     subtitle: 'Hanger Shot Blast',
-    image: { light: '/stations/hsb05-light.svg', dark: '/stations/hsb05-dark.svg' },
-    live: '/stations/hsb05-live.html',
-    play: '/stations/hsb05-3d.html',
-    video: '/videos/hsb05.mp4',
+    image: { light: withBase('/stations/hsb05-light.svg'), dark: withBase('/stations/hsb05-dark.svg') },
+    live: withBase('/stations/hsb05-live.html'),
+    play: withBase('/stations/hsb05-3d.html'),
+    video: withBase('/videos/hsb05.mp4'),
     description: [
       'Post yang berfungsi untuk cleaning sisa pasir dari proses Baritori dengan cara di-shot blast menggunakan steel ball.',
     ],
@@ -46,10 +47,10 @@ export const STATION_DETAILS: Partial<Record<StationId, StationDetail>> = {
   hsb06: {
     title: 'HSB06',
     subtitle: 'Rotary Table Shot Blast',
-    image: { light: '/stations/hsb06-light.svg', dark: '/stations/hsb06-dark.svg' },
-    live: '/stations/hsb06-live.html',
-    play: '/stations/hsb06-3d.html',
-    video: '/videos/hsb06.mp4',
+    image: { light: withBase('/stations/hsb06-light.svg'), dark: withBase('/stations/hsb06-dark.svg') },
+    live: withBase('/stations/hsb06-live.html'),
+    play: withBase('/stations/hsb06-3d.html'),
+    video: withBase('/videos/hsb06.mp4'),
     description: [
       'Post yang berfungsi untuk cleaning sisa pasir dari proses Baritori dengan cara di-shot blast menggunakan steel ball.',
     ],
@@ -63,10 +64,10 @@ export const STATION_DETAILS: Partial<Record<StationId, StationDetail>> = {
   grinding: {
     title: 'Grinding',
     subtitle: 'Stub Grinding Booth',
-    image: { light: '/stations/grinding-light.svg', dark: '/stations/grinding-dark.svg' },
-    live: '/stations/grinding-live.html',
-    play: '/stations/grinding-3d.html',
-    video: '/videos/grinding.mp4',
+    image: { light: withBase('/stations/grinding-light.svg'), dark: withBase('/stations/grinding-dark.svg') },
+    live: withBase('/stations/grinding-live.html'),
+    play: withBase('/stations/grinding-3d.html'),
+    video: withBase('/videos/grinding.mp4'),
     description: [
       'Post yang berfungsi untuk menggerinda sisa bari dari proses Baritori dengan sistem auto.',
     ],
@@ -80,9 +81,9 @@ export const STATION_DETAILS: Partial<Record<StationId, StationDetail>> = {
   hanten: {
     title: 'Hanten MC',
     subtitle: 'Block Turnover',
-    image: { light: '/stations/hanten-light.svg', dark: '/stations/hanten-dark.svg' },
-    live: '/stations/hanten-live.html',
-    play: '/stations/hanten-3d.html',
+    image: { light: withBase('/stations/hanten-light.svg'), dark: withBase('/stations/hanten-dark.svg') },
+    live: withBase('/stations/hanten-live.html'),
+    play: withBase('/stations/hanten-3d.html'),
     description: [
       'Post yang berfungsi untuk mengeluarkan sisa steel ball yang masuk dari proses HSB dengan cara diputar 180 derajat sebanyak 3x.',
     ],
@@ -96,10 +97,10 @@ export const STATION_DETAILS: Partial<Record<StationId, StationDetail>> = {
   final: {
     title: 'Final Process',
     subtitle: 'Touch-up & Air Blow-off',
-    image: { light: '/stations/final-light.svg', dark: '/stations/final-dark.svg' },
-    live: '/stations/final-live.html',
-    play: '/stations/final-3d.html',
-    video: '/videos/final-proses.mp4',
+    image: { light: withBase('/stations/final-light.svg'), dark: withBase('/stations/final-dark.svg') },
+    live: withBase('/stations/final-live.html'),
+    play: withBase('/stations/final-3d.html'),
+    video: withBase('/videos/final-proses.mp4'),
     description: [
       'Post yang berfungsi untuk cleaning bari area Cope dan Oilpan, juga melakukan cek keseluruhan sebelum masuk ke Quality Gate.',
     ],
@@ -113,10 +114,10 @@ export const STATION_DETAILS: Partial<Record<StationId, StationDetail>> = {
   qc1: {
     title: 'QC Gate 1',
     subtitle: 'Visual Inspection',
-    image: { light: '/stations/qc1-light.svg', dark: '/stations/qc1-dark.svg' },
-    live: '/stations/qc1-live.html',
-    play: '/stations/qc1-3d.html',
-    video: '/videos/qc-gate1.mp4',
+    image: { light: withBase('/stations/qc1-light.svg'), dark: withBase('/stations/qc1-dark.svg') },
+    live: withBase('/stations/qc1-live.html'),
+    play: withBase('/stations/qc1-3d.html'),
+    video: withBase('/videos/qc-gate1.mp4'),
     description: [
       'Post yang berfungsi melakukan pengecekan surface luar (Front, Drag, Rear, Cope).',
     ],
@@ -130,10 +131,10 @@ export const STATION_DETAILS: Partial<Record<StationId, StationDetail>> = {
   qc2: {
     title: 'QC Gate 2',
     subtitle: 'Final Judgement',
-    image: { light: '/stations/qc2-light.svg', dark: '/stations/qc2-dark.svg' },
-    live: '/stations/qc2-live.html',
-    play: '/stations/qc2-3d.html',
-    video: '/videos/qc-gate2.mp4',
+    image: { light: withBase('/stations/qc2-light.svg'), dark: withBase('/stations/qc2-dark.svg') },
+    live: withBase('/stations/qc2-live.html'),
+    play: withBase('/stations/qc2-3d.html'),
+    video: withBase('/videos/qc-gate2.mp4'),
     description: [
       'Post yang berfungsi untuk melakukan pengecekan area dalam (Headment, lubang bore, Oilpan) dan memastikan produk bebas dari defect untuk dikirim ke next proses (final judgement).',
     ],
@@ -147,10 +148,10 @@ export const STATION_DETAILS: Partial<Record<StationId, StationDetail>> = {
   spray: {
     title: 'Spray Booth',
     subtitle: 'Rust-preventive Oil',
-    image: { light: '/stations/spray-light.svg', dark: '/stations/spray-dark.svg' },
-    live: '/stations/spray-live.html',
-    play: '/stations/spray-3d.html',
-    video: '/videos/spray-booth.mp4',
+    image: { light: withBase('/stations/spray-light.svg'), dark: withBase('/stations/spray-dark.svg') },
+    live: withBase('/stations/spray-live.html'),
+    play: withBase('/stations/spray-3d.html'),
+    video: withBase('/videos/spray-booth.mp4'),
     description: [
       'Post yang berfungsi untuk melakukan pengecatan terhadap block cylinder yang berguna untuk mencegah area surface block cylinder terkena karat.',
     ],
@@ -164,9 +165,9 @@ export const STATION_DETAILS: Partial<Record<StationId, StationDetail>> = {
   junbiki: {
     title: 'Junbiki',
     subtitle: 'Sequenced Staging',
-    image: { light: '/stations/junbiki-light.svg', dark: '/stations/junbiki-dark.svg' },
-    live: '/stations/junbiki-live.html',
-    play: '/stations/junbiki-3d.html',
+    image: { light: withBase('/stations/junbiki-light.svg'), dark: withBase('/stations/junbiki-dark.svg') },
+    live: withBase('/stations/junbiki-live.html'),
+    play: withBase('/stations/junbiki-3d.html'),
     description: [
       'Post yang berfungsi untuk melakukan delivery hasil block cylinder yang "OK" ke dalam Junbiki (store PPC) untuk siap kirim ke next proses (Machining Sunter 1).',
     ],
@@ -180,9 +181,9 @@ export const STATION_DETAILS: Partial<Record<StationId, StationDetail>> = {
   lineRepair: {
     title: 'Line Repair',
     subtitle: 'Rework Benches',
-    image: { light: '/stations/repair-light.svg', dark: '/stations/repair-dark.svg' },
-    live: '/stations/repair-live.html',
-    play: '/stations/repair-3d.html',
+    image: { light: withBase('/stations/repair-light.svg'), dark: withBase('/stations/repair-dark.svg') },
+    live: withBase('/stations/repair-live.html'),
+    play: withBase('/stations/repair-3d.html'),
     description: [
       'Blocks judged Repair at QC Gate 2 come across the factory road on a pallet and wait behind the yellow safety fence.',
       'Two benches against the wall rework them one at a time with a hand grinder and the bench vise, about 8 minutes a block.',
@@ -204,9 +205,9 @@ export const STATION_DETAILS: Partial<Record<StationId, StationDetail>> = {
 export const PRODUCT_DETAIL: StationDetail = {
   title: 'Product',
   subtitle: 'BC 2TR cylinder block',
-  image: { light: '/stations/product-light.svg', dark: '/stations/product-dark.svg' },
-  live: '/stations/product-live.html',
-  play: '/stations/product-3d.html',
+  image: { light: withBase('/stations/product-light.svg'), dark: withBase('/stations/product-dark.svg') },
+  live: withBase('/stations/product-live.html'),
+  play: withBase('/stations/product-3d.html'),
   description: [
     'Produk yang dikerjakan line finishing ini: block cylinder (BC) tipe 2TR, empat silinder segaris hasil casting. Gambar dibuat dari scan 3D bagian aslinya (Block Cy 2TR BAGUS).',
     'Seret gambar untuk memutar dan memiringkan, roda mouse untuk zoom, klik dua kali untuk kembali ke posisi awal. Tombol Play 3D menampilkan scan lengkapnya, dengan potongan melintang melalui keempat bore.',

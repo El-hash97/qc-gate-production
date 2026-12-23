@@ -1,5 +1,11 @@
 /** @type {import('next').NextConfig} */
+// Di server CASPER web ini dibuka lewat http://<casper>/qcgate (CASPER meneruskan /qcgate/* ke sini): QCGATE_BASE_PATH=/qcgate
+// saat build. Kosong (Vercel / lokal biasa) = tanpa sub-path seperti sebelumnya.
+const basePath = process.env.QCGATE_BASE_PATH || '';
+
 const nextConfig = {
+  basePath,
+  env: { NEXT_PUBLIC_BASE_PATH: basePath },
   // The 3D line page was "Visualisasi" before it became Overview.
   async redirects() {
     return [{ source: '/visualisasi', destination: '/overview', permanent: true }];

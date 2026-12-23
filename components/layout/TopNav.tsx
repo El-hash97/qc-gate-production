@@ -9,6 +9,7 @@ import { useDashboardSettings, PANELS, type PanelId } from '@/hooks/useDashboard
 import { LoginModal } from './LoginModal';
 import { SettingsModal } from './SettingsModal';
 import styles from './TopNav.module.css';
+import { BASE_PATH } from '@/utils/basePath';
 
 // `guest`: also shown before login (read-only pages); the rest need a login.
 const LINKS = [
@@ -93,9 +94,14 @@ export function TopNav() {
             {link.label}
           </Link>
         ))}
+        {/* Di server CASPER (/qcgate): kembali ke CASPER. <a> biasa, bukan <Link>, karena di luar basePath. */}
+        {BASE_PATH && (
+          <a href="/Portal" className={styles.link} title="Kembali ke Portal CASPER">← CASPER</a>
+        )}
       </nav>
       <div className={styles.rightControls}>
-        <button
+        {/* Di server CASPER login/logout lewat CASPER */}
+        {!BASE_PATH && <button
           type="button"
           className={authed ? `${styles.authButton} ${styles.authButtonActive}` : styles.authButton}
           onClick={authed ? logout : openLoginModal}
@@ -103,7 +109,7 @@ export function TopNav() {
           title={authed ? 'Logout' : 'Login'}
         >
           <PersonIcon />
-        </button>
+        </button>}
         <button
           type="button"
           className={styles.themeToggle}

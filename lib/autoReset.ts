@@ -18,7 +18,7 @@ export async function autoResetIfDue(now: Date = new Date()): Promise<AutoResetR
   `) as { id: number }[];
   if (claimed.length === 0) return { reset: false };
   try {
-    return { reset: true, state: await resetProductionState() };
+    return { reset: true, state: await resetProductionState(new Date(cutoff.getTime() - 60_000)) };
   } catch (err) {
     // Release the claim so the next caller retries this changeover.
     await sql`UPDATE production_state SET last_reset_at = ${new Date(cutoff.getTime() - 1000).toISOString()} WHERE id = 1`;

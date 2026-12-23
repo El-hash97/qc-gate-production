@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useProductionState } from '@/hooks/useProductionState';
 import { useHourlySnapshot } from '@/hooks/useHourlySnapshot';
 import { useAutoReset } from '@/hooks/useAutoReset';
@@ -126,8 +126,12 @@ export default function InputPage() {
   // writing then would POST zeros over the running shift and wipe it. Gate
   // every write (and the whole form) on the initial load being done.
   const ready = !isLoading;
+  // Mode sumber CASPER (lib/casperSource.ts): OK/NG/Repair diinput di CASPER, jadi penghitung di sini
+  // hanya menampilkan angka CASPER (tanpa tombol +/−) dan snapshot per jam tidak ditulis dari halaman ini (datanya sudah dari CASPER).
+  const fromCasper = current.source === 'casper';
+  const noWrite = useCallback(() => {}, []);
 
-  useHourlySnapshot(current, updateState);
+  useHourlySnapshot(current, fromCasper ? noWrite : updateState);
   useAutoReset();
 
   useEffect(() => {
@@ -333,6 +337,7 @@ export default function InputPage() {
           <select
             className={styles.toolbarSelect}
             value={current.pic ?? ''}
+            disabled={fromCasper}
             onChange={(event) => {
               const p = findPic(event.target.value);
               commit(p ? { pic: p.key, shift: p.shift } : { pic: '' });
@@ -352,6 +357,7 @@ export default function InputPage() {
             type="date"
             className={styles.toolbarInput}
             value={current.date}
+            disabled={fromCasper}
             onChange={(event) => commit({ date: event.target.value })}
           />
         </label>
@@ -360,6 +366,7 @@ export default function InputPage() {
           <input
             className={styles.toolbarInput}
             value={operatorField.value}
+            disabled={fromCasper}
             onChange={operatorField.onChange}
             onBlur={operatorField.onBlur}
             onKeyDown={operatorField.onKeyDown}
@@ -371,6 +378,7 @@ export default function InputPage() {
           <select
             className={styles.toolbarSelect}
             value={current.shift}
+            disabled={fromCasper}
             onChange={(event) => commit({ shift: event.target.value })}
           >
             {SHIFTS.map((shift) => <option key={shift} value={shift}>{shift}</option>)}
@@ -381,6 +389,7 @@ export default function InputPage() {
           <select
             className={styles.toolbarSelect}
             value={current.shiftTime ?? ''}
+            disabled={fromCasper}
             onChange={(event) => {
               if (isLoading) return;
               const v = event.target.value as ShiftTime | '';
@@ -414,23 +423,28 @@ export default function InputPage() {
       </div>
 
       <section className={styles.productSection}>
+        {fromCasper && (
+          <div role="note" style={{ margin: '0 0 16px', padding: '12px 16px', borderRadius: 10, background: '#eef2ff', color: '#3730a3', border: '1px solid #c7d2fe', fontSize: 14, fontWeight: 600 }}>
+            OK / NG / Repair, tanggal, shift, PIC, dan operator terisi otomatis dari CASPER (QC Gate 2 Input dan Finishing Cam/Crank). Yang diisi di halaman ini hanya target, CT, dan line stop.
+          </div>
+        )}
         {/* BC 1TR and BC 2TR share one target (see per-group-targets), so their
             combined bar sits once above both card rows rather than repeating. */}
         <TargetBar label="BC (1TR + 2TR)" field={targetBcField} progress={bcProgress} achievement={bcAchievement} />
         <div className={styles.productSubGroup}>
           <h2 className={styles.productHeaderBc1}>BC 1TR</h2>
           <div className={styles.counterGrid}>
-            <CounterCard label="OK" variant="ok" value={displayFor('ok1')} onIncrement={() => increment('ok1')} onDecrement={() => decrement('ok1')} />
-            <CounterCard label="Repair" variant="repair" value={displayFor('repair1')} onIncrement={() => setRepairTarget('repair1')} onDecrement={() => decrement('repair1')} />
-            <CounterCard label="NG" variant="ng" value={displayFor('ng1')} onIncrement={() => setDefectTarget('ng1')} onDecrement={() => decrement('ng1')} />
+            <CounterCard readOnly={fromCasper} label="OK" variant="ok" value={displayFor('ok1')} onIncrement={() => increment('ok1')} onDecrement={() => decrement('ok1')} />
+            <CounterCard readOnly={fromCasper} label="Repair" variant="repair" value={displayFor('repair1')} onIncrement={() => setRepairTarget('repair1')} onDecrement={() => decrement('repair1')} />
+            <CounterCard readOnly={fromCasper} label="NG" variant="ng" value={displayFor('ng1')} onIncrement={() => setDefectTarget('ng1')} onDecrement={() => decrement('ng1')} />
           </div>
         </div>
         <div className={styles.productSubGroup}>
           <h2 className={styles.productHeaderBc2}>BC 2TR</h2>
           <div className={styles.counterGrid}>
-            <CounterCard label="OK" variant="ok" value={displayFor('ok2')} onIncrement={() => increment('ok2')} onDecrement={() => decrement('ok2')} />
-            <CounterCard label="Repair" variant="repair" value={displayFor('repair2')} onIncrement={() => setRepairTarget('repair2')} onDecrement={() => decrement('repair2')} />
-            <CounterCard label="NG" variant="ng" value={displayFor('ng2')} onIncrement={() => setDefectTarget('ng2')} onDecrement={() => decrement('ng2')} />
+            <CounterCard readOnly={fromCasper} label="OK" variant="ok" value={displayFor('ok2')} onIncrement={() => increment('ok2')} onDecrement={() => decrement('ok2')} />
+            <CounterCard readOnly={fromCasper} label="Repair" variant="repair" value={displayFor('repair2')} onIncrement={() => setRepairTarget('repair2')} onDecrement={() => decrement('repair2')} />
+            <CounterCard readOnly={fromCasper} label="NG" variant="ng" value={displayFor('ng2')} onIncrement={() => setDefectTarget('ng2')} onDecrement={() => decrement('ng2')} />
           </div>
         </div>
       </section>
@@ -439,9 +453,9 @@ export default function InputPage() {
         <h2 className={styles.productHeaderCamshaft}>Camshaft</h2>
         <TargetBar label="Camshaft" field={targetCamField} progress={camProgress} achievement={camAchievement} />
         <div className={styles.counterGrid}>
-          <CounterCard label="OK" variant="ok" value={displayFor('ok3')} onIncrement={() => increment('ok3')} onDecrement={() => decrement('ok3')} />
-          <CounterCard label="Repair" variant="repair" value={displayFor('repair3')} onIncrement={() => setRepairTarget('repair3')} onDecrement={() => decrement('repair3')} />
-          <CounterCard label="NG" variant="ng" value={displayFor('ng3')} onIncrement={() => setDefectTarget('ng3')} onDecrement={() => decrement('ng3')} />
+          <CounterCard readOnly={fromCasper} label="OK" variant="ok" value={displayFor('ok3')} onIncrement={() => increment('ok3')} onDecrement={() => decrement('ok3')} />
+          <CounterCard readOnly={fromCasper} label="Repair" variant="repair" value={displayFor('repair3')} onIncrement={() => setRepairTarget('repair3')} onDecrement={() => decrement('repair3')} />
+          <CounterCard readOnly={fromCasper} label="NG" variant="ng" value={displayFor('ng3')} onIncrement={() => setDefectTarget('ng3')} onDecrement={() => decrement('ng3')} />
         </div>
       </section>
 
@@ -449,9 +463,9 @@ export default function InputPage() {
         <h2 className={styles.productHeaderCrankshaft}>Crankshaft</h2>
         <TargetBar label="Crankshaft" field={targetCrankField} progress={crankProgress} achievement={crankAchievement} />
         <div className={styles.counterGrid}>
-          <CounterCard label="OK" variant="ok" value={displayFor('ok4')} onIncrement={() => increment('ok4')} onDecrement={() => decrement('ok4')} />
-          <CounterCard label="Repair" variant="repair" value={displayFor('repair4')} onIncrement={() => setRepairTarget('repair4')} onDecrement={() => decrement('repair4')} />
-          <CounterCard label="NG" variant="ng" value={displayFor('ng4')} onIncrement={() => setDefectTarget('ng4')} onDecrement={() => decrement('ng4')} />
+          <CounterCard readOnly={fromCasper} label="OK" variant="ok" value={displayFor('ok4')} onIncrement={() => increment('ok4')} onDecrement={() => decrement('ok4')} />
+          <CounterCard readOnly={fromCasper} label="Repair" variant="repair" value={displayFor('repair4')} onIncrement={() => setRepairTarget('repair4')} onDecrement={() => decrement('repair4')} />
+          <CounterCard readOnly={fromCasper} label="NG" variant="ng" value={displayFor('ng4')} onIncrement={() => setDefectTarget('ng4')} onDecrement={() => decrement('ng4')} />
         </div>
       </section>
 

@@ -41,8 +41,11 @@ function hasAnyProduction(state: ProductionState): boolean {
   ) > 0;
 }
 
-export async function resetProductionState(): Promise<ProductionState> {
-  const current = await getProductionState();
+// `at`: saat di dalam shift yang diarsipkan. Hanya berpengaruh di mode CASPER, yang membaca angka shift dari jam ini.
+export async function resetProductionState(at: Date = new Date()): Promise<ProductionState> {
+  const current = await getProductionState(at);
+  // CASPER tidak terbaca: angkanya kosong, jadi jangan reset (arsip shift akan hilang). Auto-reset mencoba lagi.
+  if (current?.sourceError) throw new Error(`Data CASPER tidak terbaca (${current.sourceError}), reset ditunda`);
 
   if (current && hasAnyProduction(current)) {
     // sql.transaction() batches these two statements into one atomic

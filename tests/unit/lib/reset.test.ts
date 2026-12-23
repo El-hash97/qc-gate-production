@@ -70,6 +70,13 @@ describe('resetProductionState', () => {
     expect(result.ok1).toBe(0);
   });
 
+  it('does not reset while CASPER cannot be read, so the shift is not lost', async () => {
+    mockGetProductionState.mockResolvedValueOnce({ ok1: 0, repair1: 0, ng1: 0, ok2: 0, repair2: 0, ng2: 0, sourceError: 'CASPER 500' });
+    await expect(resetProductionState()).rejects.toThrow('CASPER 500');
+    expect(mockSql).not.toHaveBeenCalled();
+    expect(mockSql.transaction).not.toHaveBeenCalled();
+  });
+
   it('skips the archive when there is no production data yet', async () => {
     mockGetProductionState
       .mockResolvedValueOnce({

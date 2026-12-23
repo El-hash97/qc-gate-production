@@ -15,7 +15,8 @@ const TABLES = [
   'defect_photos', 'display_settings', 'counter_baselines',
 ];
 
-const sql = postgres(url, { prepare: false, max: 1, ssl: 'require', connect_timeout: 15 });
+// Postgres lokal di server CASPER tanpa TLS: DATABASE_SSL=disable
+const sql = postgres(url, { prepare: false, max: 1, ssl: process.env.DATABASE_SSL === 'disable' ? false : 'require', connect_timeout: 15 });
 try {
   await sql.unsafe(readFileSync(new URL('../lib/schema.sql', import.meta.url), 'utf8'));
 

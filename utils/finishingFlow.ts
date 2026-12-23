@@ -1,4 +1,5 @@
 import TRACK from './finishingTrack.json';
+import { withBase } from './basePath';
 
 // Layout of the BC finishing line for /overview, plus the pure outcome
 // pickers. The 3D layout itself is the GLB exported from the user's Blender
@@ -27,9 +28,9 @@ export interface Station {
 }
 
 // GLB placement: Blender units are 10 cm, its floor sits at z = -5.6.
-export const MODEL_URL = '/models/finishing-line.glb';
+export const MODEL_URL = withBase('/models/finishing-line.glb');
 // Same plant with `Layout` cut into one node per machine (MC_<station>) by scripts/split-layout.py
-export const MODEL_SPLIT_URL = '/models/finishing-line-split.glb';
+export const MODEL_SPLIT_URL = withBase('/models/finishing-line-split.glb');
 export const MODEL_SCALE = 0.1;
 export const MODEL_LIFT = 0.56;
 
@@ -193,7 +194,7 @@ export const TRUCK_DOCK: Vec2 = b(-85, -348);
 export const BLOCK_SIZE = [0.475, 0.336, 0.371] as const;
 // BC 2TR mesh (public/models/bc-2tr.stl, exported from the user's Blender
 // block asset): replaces the placeholder box on every block path.
-export const BLOCK_URL = '/models/bc-2tr.stl';
+export const BLOCK_URL = withBase('/models/bc-2tr.stl');
 
 // Tuning knobs (seconds, floor units per second). Station tempo comes from
 // SEGMENTS; BLOCK_SPEED only covers the off-record moves (NG drop, repair return).

@@ -46,6 +46,15 @@ describe('InputPage', () => {
     expect(screen.getAllByText('5')[0]).toBeInTheDocument();
   });
 
+  it('shows CASPER numbers read-only: filled counters without +/- and locked header fields', () => {
+    hookReturn = { ...hookReturn, state: { ...stateMock, source: 'casper' } };
+    render(<ToastProvider><InputPage /></ToastProvider>);
+    expect(screen.getAllByText('5')[0]).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Tambah OK' })).not.toBeInTheDocument();
+    for (const label of ['PIC', 'Tanggal', 'Operator', 'Shift', 'Time']) expect(screen.getByLabelText(label)).toBeDisabled();
+    expect(screen.getAllByLabelText('Target')[0]).toBeEnabled();
+  });
+
   it('calls updateState with an incremented OK count when + is clicked', async () => {
     render(<ToastProvider><InputPage /></ToastProvider>);
     await userEvent.click(screen.getAllByRole('button', { name: 'Tambah OK' })[0]);

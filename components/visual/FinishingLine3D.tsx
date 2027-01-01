@@ -21,7 +21,7 @@ import { stationDetail } from '@/utils/stationDetails';
 import { WORKFLOW_CARDS, cardRows } from '@/utils/workflowCards';
 import { createWorkflowBoards } from './workflowBoards';
 import { createSurfaces } from './surfaceNoise';
-import { WHEEL_R, makeForklift, makeTruck } from './vehicles';
+import { WHEEL_R, loadProp, makeForklift } from './scultaModels';
 import { createPins, createTags } from './stationPins';
 import { PINS, type PinId } from '@/utils/stationPinData';
 import type { Theme } from '@/hooks/useTheme';
@@ -385,7 +385,8 @@ export default function FinishingLine3D({
     // Past the gate the truck (and its load) is outside: cut away at the west wall.
     renderer.localClippingEnabled = true;
     const outside = [new THREE.Plane(new THREE.Vector3(1, 0, 0), -ROOM.x0)];
-    const truck = makeTruck((root) => {
+    // cab facing -x; origin = centre of the cargo floor at ground level
+    const truck = loadProp('truck', (root) => {
       root.traverse((obj) => {
         if (obj instanceof THREE.Mesh) (obj.material as THREE.Material).clippingPlanes = outside;
       });
@@ -393,6 +394,8 @@ export default function FinishingLine3D({
     });
     truck.position.set(TRUCK_DOCK[0], 0, TRUCK_DOCK[1]);
     scene.add(truck);
+    // doors, louvres, cabinets, ducts and bolts on the plain machine housings
+    scene.add(loadProp('machine-details', surfaces.applyModel));
 
     const blockBoxGeo = new THREE.BoxGeometry(...BLOCK_SIZE);
     const blockMats = Object.fromEntries(

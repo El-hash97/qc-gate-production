@@ -3,8 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { withBase } from '@/utils/basePath';
 
-// Forklift and truck, modelled in Sculta (scripts/sculta/*.sculta). The groups
-// exist at once, so the simulation can move them; the meshes drop in on load.
+// Models made in Sculta (scripts/sculta/*.sculta). The groups exist at once, so
+// the simulation can move them; the meshes drop in on load.
 
 // The parts under `node` as one mesh per material: fewer draw calls.
 export function mergeByMaterial(node: THREE.Object3D): THREE.Mesh[] {
@@ -51,11 +51,10 @@ export function makeForklift(done: Done) {
   return { group, carriage, wheels };
 }
 
-// Cab facing -x, open rear doors facing +x. Origin = centre of the cargo floor
-// footprint at ground level; the cargo floor sits at TRUCK_BED_Y.
-export function makeTruck(done: Done): THREE.Group {
+// A model that moves as one piece or not at all, e.g. 'truck'.
+export function loadProp(file: string, done: Done): THREE.Group {
   const group = new THREE.Group();
-  new GLTFLoader().load(withBase('/models/truck.glb'), ({ scene }) => {
+  new GLTFLoader().load(withBase(`/models/${file}.glb`), ({ scene }) => {
     group.add(...mergeByMaterial(scene));
     done(group);
   });

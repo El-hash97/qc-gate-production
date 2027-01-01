@@ -1,0 +1,80 @@
+# Counterbalance forklift, forks pointing +x, metres, z = 0 on the floor.
+# Three groups the web page moves on its own: body, carriage (origin = fork top
+# at the mast, slides up) and the two wheel sizes (origin = axle centre).
+ORANGE = (0.93,0.42,0.07)
+STEEL = (0.26,0.29,0.33)
+BLACK = (0.08,0.09,0.11)
+
+# --- body: chassis with wheel arches, hood, counterweight
+chassis = box(1.72,1.04,0.4,at=(-0.16,0,0.56)) | bevel("vertical",0.06,segs=2)
+  | cut(cyl(0.37,0.36,segs=32,axis=y),at=[(0.4,0.48,0.32),(0.4,-0.48,0.32)])
+  | cut(cyl(0.3,0.36,segs=32,axis=y),at=[(-0.75,0.48,0.25),(-0.75,-0.48,0.25)])
+  | mat("fl_orange",color=ORANGE,roughness=0.45) | group("forklift/body")
+hood = box(0.78,0.92,0.3,at=(-0.44,0,0.905)) | bevel("all",0.05,segs=2)
+  | cut(box(0.34,0.03,0.018),at=[(-0.44,0.46,0.83+0.045*i) for i in range(4)])
+  | cut(box(0.34,0.03,0.018),at=[(-0.44,-0.46,0.83+0.045*i) for i in range(4)])
+  | mat("fl_orange",color=ORANGE,roughness=0.45) | group("forklift/body")
+cowl = extrude2d([(0.0,0.76),(0.34,0.76),(0.34,0.98),(0.16,1.12),(0.02,1.12)],-0.44,0.44) | rot(90,0,0)
+  | bevel("all",0.025,segs=2) | mat("fl_orange",color=ORANGE,roughness=0.45) | group("forklift/body")
+counter = extrude2d([(-1.14,0.3),(-0.72,0.3),(-0.72,1.06),(-1.02,1.06),(-1.14,0.9)],-0.55,0.55) | rot(90,0,0)
+  | bevel("all",0.05,segs=2) | cut(box(0.16,0.14,0.1),at=(-1.1,0,0.46)) | cut(box(0.05,0.62,0.16),at=(-1.13,0,0.72))
+  | mat("fl_dark",color=STEEL,metallic=0.3,roughness=0.55) | group("forklift/body")
+grille = box(0.02,0.6,0.014,at=[(-1.115,0,0.665+0.027*i) for i in range(5)]) | mat("fl_black",color=BLACK,roughness=0.7) | group("forklift/body")
+towpin = cyl(0.018,0.2,segs=12,at=(-1.1,0,0.48)) | mat("fl_chrome",color=(0.75,0.77,0.8),metallic=1,roughness=0.25) | group("forklift/body")
+step = box(0.3,0.1,0.03,at=[(-0.14,0.55,0.4),(-0.14,-0.55,0.4)]) | mat("fl_black",color=BLACK,roughness=0.7) | group("forklift/body")
+
+# --- LPG bottle strapped on the counterweight
+lpg = revolve([(0,-0.36),(0.08,-0.35),(0.14,-0.28),(0.15,-0.22),(0.15,0.22),(0.14,0.28),(0.08,0.35),(0,0.36)],segs=28) | rot(90,0,0) | move(-0.94,0,1.24) | smooth(50)
+  | mat("fl_grey",color=(0.72,0.74,0.77),metallic=0.4,roughness=0.4) | group("forklift/body")
+straps = pipe(0.162,0.149,0.04) | rot(90,0,0) | move(-0.94,-0.16,1.24) | add(pipe(0.162,0.149,0.04) | rot(90,0,0) | move(-0.94,0.16,1.24))
+  | add(box(0.2,0.06,0.06),at=[(-0.94,-0.16,1.07),(-0.94,0.16,1.07)]) | mat("fl_black",color=BLACK,roughness=0.7) | group("forklift/body")
+
+# --- operator place
+seat = box(0.42,0.46,0.1,at=(-0.38,0,1.1)) | bevel("all",0.035,segs=2) | mat("fl_black",color=BLACK,roughness=0.7) | group("forklift/body")
+seatback = box(0.1,0.44,0.46,at=(0,0,0.23)) | bevel("all",0.035,segs=2) | rot(0,-12,0) | move(-0.57,0,1.12) | mat("fl_black",color=BLACK,roughness=0.7) | group("forklift/body")
+column = tube([(0.14,0,1.05),(0.02,0,1.3)],r=0.022) | mat("fl_black",color=BLACK,roughness=0.7) | group("forklift/body")
+wheelrim = torus(0.15,0.015) | add(cyl(0.035,0.03,segs=16)) | add(box(0.29,0.022,0.012)) | add(box(0.022,0.29,0.012)) | rot(0,-26,0) | move(0.02,0,1.31) | smooth(45)
+  | mat("fl_black",color=BLACK,roughness=0.7) | group("forklift/body")
+levers = cyl(0.008,0.16,segs=8,at=[(0.16,-0.2-0.05*i,1.17) for i in range(3)]) | add(sphere(0.018,segs=8,rings=6),at=[(0.16,-0.2-0.05*i,1.26) for i in range(3)])
+  | mat("fl_black",color=BLACK,roughness=0.7) | group("forklift/body")
+
+# --- overhead guard: bent posts, slatted roof, beacon, work lights
+_guard = tube([(-0.8,0.47,0.98),(-0.8,0.46,1.95),(-0.7,0.45,2.08),(0.02,0.45,2.1),(0.14,0.45,2.04),(0.36,0.46,1.02)],r=0.028) | smooth(45)
+  | mat("fl_dark",color=STEEL,metallic=0.3,roughness=0.55) | group("forklift/body")
+guard = _guard | mirror(y) | group("forklift/body")
+roof = box(0.05,0.9,0.045,at=[(-0.7+0.12*i,0,2.095) for i in range(7)]) | mat("fl_dark",color=STEEL,metallic=0.3,roughness=0.55) | group("forklift/body")
+beaconbase = cyl(0.06,0.03,segs=20,at=(-0.6,0.28,2.135)) | mat("fl_black",color=BLACK,roughness=0.7) | group("forklift/body")
+beacon = revolve([(0,0),(0.05,0),(0.05,0.08),(0.035,0.11),(0,0.115)],segs=20) | move(-0.6,0.28,2.15) | smooth(45)
+  | mat("fl_amber",color=(1,0.75,0.14),emissive=(0.9,0.5,0.04)) | group("forklift/body")
+lampbody = cyl(0.06,0.06,segs=20,axis=x,at=[(0.24,0.5,1.85),(0.24,-0.5,1.85)]) | mat("fl_black",color=BLACK,roughness=0.7) | group("forklift/body")
+lamp = cyl(0.05,0.012,segs=20,axis=x,at=[(0.276,0.5,1.85),(0.276,-0.5,1.85)]) | mat("fl_lamp",color=(1,0.97,0.85),emissive=(0.8,0.75,0.55)) | group("forklift/body")
+tail = box(0.015,0.07,0.12,at=[(-1.06,0.46,0.98),(-1.06,-0.46,0.98)]) | mat("fl_red",color=(0.85,0.08,0.08),emissive=(0.35,0.02,0.02)) | group("forklift/body")
+
+# --- mast: two C-channels, cross members, lift cylinders, tilt cylinders, chains
+_mast = box(0.13,0.07,2.3,at=(0.62,0.34,1.2)) | cut(box(0.07,0.05,2.4),at=(0.62,0.315,1.2)) | mat("fl_dark",color=STEEL,metallic=0.3,roughness=0.55) | group("forklift/body")
+mast = _mast | mirror(y) | group("forklift/body")
+ties = box(0.06,0.68,0.09,at=[(0.6,0,0.2),(0.6,0,1.28),(0.6,0,2.31)]) | bevel("all",0.008) | mat("fl_dark",color=STEEL,metallic=0.3,roughness=0.55) | group("forklift/body")
+liftbarrel = cyl(0.035,1.1,segs=18,at=[(0.57,0.24,0.75),(0.57,-0.24,0.75)]) | mat("fl_black",color=BLACK,roughness=0.7) | group("forklift/body")
+liftrod = cyl(0.02,1.0,segs=14,at=[(0.57,0.24,1.79),(0.57,-0.24,1.79)]) | mat("fl_chrome",color=(0.75,0.77,0.8),metallic=1,roughness=0.25) | group("forklift/body")
+_tilt = tube([(0.3,0.38,0.66),(0.58,0.38,0.78)],r=0.03) | mat("fl_black",color=BLACK,roughness=0.7) | group("forklift/body")
+tilt = _tilt | mirror(y) | group("forklift/body")
+chains = box(0.012,0.03,1.9,at=[(0.66,0.14,1.35),(0.66,-0.14,1.35)]) | mat("fl_black",color=BLACK,roughness=0.7) | group("forklift/body")
+
+# --- carriage: fork bars, load backrest, two tapered L forks
+bars = box(0.05,0.92,0.1,at=[(0,0,0.06),(0,0,0.38)]) | bevel("all",0.01) | add(box(0.04,0.06,0.42),at=[(0,0.3,0.22),(0,-0.3,0.22)]) | mat("fl_dark",color=STEEL,metallic=0.3,roughness=0.55) | group("forklift/carriage")
+backrest = box(0.03,0.03,0.6,at=[(0,-0.43+0.1433*i,0.7) for i in range(7)]) | add(box(0.04,0.9,0.04),at=[(0,0,0.99),(0,0,0.62)]) | mat("fl_dark",color=STEEL,metallic=0.3,roughness=0.55) | group("forklift/carriage")
+_fork = extrude2d([(0.025,0.46),(0.065,0.46),(0.07,0.03),(0.1,0.0),(1.02,0.0),(1.02,-0.012),(0.5,-0.05),(0.025,-0.05)],-0.06,0.06) | rot(90,0,0) | move(0,0.22,0)
+  | mat("fl_forksteel",color=(0.5,0.52,0.55),metallic=0.9,roughness=0.4) | group("forklift/carriage")
+fork = _fork | mirror(y) | group("forklift/carriage")
+
+# --- wheels: solid tyre with lugs, dished rim, wheel nuts
+tyreF = revolve([(0.17,-0.1),(0.29,-0.11),(0.32,-0.085),(0.32,0.085),(0.29,0.11),(0.17,0.1)],segs=40) | cut(cyl(0.17,1,segs=32)) | cut(box(0.05,0.07,0.022) | radial(20,r=0.318)) | rot(90,0,0) | smooth(30)
+  | mat("fl_tyre",color=(0.05,0.05,0.055),roughness=0.9) | group("forklift/wheel_front")
+rimF = revolve([(0,-0.07),(0.06,-0.07),(0.07,-0.03),(0.13,-0.03),(0.15,-0.095),(0.175,-0.1),(0.175,0.1),(0.15,0.095),(0.13,0.03),(0.07,0.03),(0.06,0.07),(0,0.07)],segs=32) | rot(90,0,0) | smooth(30)
+  | mat("fl_rim",color=(0.8,0.81,0.83),metallic=0.3,roughness=0.45) | group("forklift/wheel_front")
+nutsF = cyl(0.013,0.09,segs=6) | radial(6,r=0.1) | rot(90,0,0) | mat("fl_chrome",color=(0.75,0.77,0.8),metallic=1,roughness=0.25) | group("forklift/wheel_front")
+tyreR = revolve([(0.13,-0.1),(0.225,-0.11),(0.25,-0.085),(0.25,0.085),(0.225,0.11),(0.13,0.1)],segs=40) | cut(cyl(0.13,1,segs=32)) | cut(box(0.05,0.06,0.02) | radial(18,r=0.248)) | rot(90,0,0) | smooth(30)
+  | mat("fl_tyre",color=(0.05,0.05,0.055),roughness=0.9) | group("forklift/wheel_rear")
+rimR = revolve([(0,-0.07),(0.05,-0.07),(0.06,-0.03),(0.1,-0.03),(0.115,-0.095),(0.135,-0.1),(0.135,0.1),(0.115,0.095),(0.1,0.03),(0.06,0.03),(0.05,0.07),(0,0.07)],segs=32) | rot(90,0,0) | smooth(30)
+  | mat("fl_rim",color=(0.8,0.81,0.83),metallic=0.3,roughness=0.45) | group("forklift/wheel_rear")
+nutsR = cyl(0.011,0.09,segs=6) | radial(5,r=0.08) | rot(90,0,0) | mat("fl_chrome",color=(0.75,0.77,0.8),metallic=1,roughness=0.25) | group("forklift/wheel_rear")

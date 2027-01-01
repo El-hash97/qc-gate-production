@@ -1,0 +1,58 @@
+# Box truck, cab facing -x, rear doors open towards +x, metres, z = 0 on the
+# floor. The cargo floor stays at z = 1.05 (TRUCK_BED_Y in utils/finishingSim.ts).
+WHITE = (0.93,0.94,0.95)
+BLUE = (0.11,0.3,0.82)
+DARK = (0.13,0.16,0.2)
+
+# --- chassis: ladder frame, axles, tanks, mudguards, underrun bar
+rails = box(6.3,0.09,0.22,at=[(-0.85,0.42,0.76),(-0.85,-0.42,0.76)]) | add(box(0.1,0.9,0.14),at=[(-2.1+0.9*i,0,0.76) for i in range(5)]) | mat("tr_dark",color=DARK,roughness=0.7) | group("truck/body")
+axles = cyl(0.06,1.9,segs=12,axis=y,at=[(-3.15,0,0.45),(1.2,0,0.45)]) | add(sphere(0.18,segs=16,rings=10),at=(1.2,0,0.45)) | mat("tr_dark",color=DARK,roughness=0.7) | group("truck/body")
+tank = box(0.85,0.42,0.42,at=(-1.35,0.85,0.66)) | bevel("all",0.07,segs=2) | mat("tr_alu",color=(0.75,0.77,0.8),metallic=0.9,roughness=0.35) | group("truck/body")
+tankstrap = box(0.05,0.44,0.44,at=[(-1.58,0.85,0.66),(-1.12,0.85,0.66)]) | mat("tr_dark",color=DARK,roughness=0.7) | group("truck/body")
+battery = box(0.6,0.36,0.36,at=(-1.45,-0.88,0.68)) | bevel("all",0.03) | mat("tr_dark",color=DARK,roughness=0.7) | group("truck/body")
+sidebar = box(1.9,0.04,0.09,at=[(-0.15,1.1,0.55),(-0.15,1.1,0.75),(-0.15,-1.1,0.55),(-0.15,-1.1,0.75)]) | add(box(0.05,0.04,0.42),at=[(-0.9,1.07,0.8),(0.5,1.07,0.8),(-0.9,-1.07,0.8),(0.5,-1.07,0.8)]) | mat("tr_alu",color=(0.75,0.77,0.8),metallic=0.9,roughness=0.35) | group("truck/body")
+underrun = box(0.08,2.1,0.12,at=(2.22,0,0.5)) | add(box(0.08,0.07,0.46),at=[(2.2,0.6,0.76),(2.2,-0.6,0.76)]) | mat("tr_dark",color=DARK,roughness=0.7) | group("truck/body")
+mudflap = box(0.02,0.52,0.45,at=[(1.76,0.84,0.55),(1.76,-0.84,0.55)]) | mat("tr_tyre",color=(0.05,0.05,0.055),roughness=0.9) | group("truck/body")
+
+# --- cab: one bevelled profile with a raked windscreen; glass and trim sit on it
+cab = extrude2d([(-4.02,0.72),(-2.42,0.72),(-2.42,2.62),(-2.6,2.72),(-3.55,2.72),(-3.72,2.62),(-3.98,1.72),(-4.04,1.5)],-1.13,1.13) | rot(90,0,0) | bevel("all",0.05,segs=2)
+  | cut(cyl(0.56,0.5,segs=32,axis=y),at=[(-3.15,1.05,0.45),(-3.15,-1.05,0.45)])
+  | mat("tr_blue",color=BLUE,roughness=0.35) | group("truck/body")
+screen = box(0.03,1.94,0.8) | bevel("all",0.01) | rot(0,16.1,0) | move(-3.865,0,2.18) | mat("tr_glass",color=(0.05,0.08,0.12),metallic=0.6,roughness=0.08) | group("truck/body")
+sideglass = extrude2d([(-3.72,1.74),(-2.78,1.74),(-2.78,2.48),(-3.52,2.48)],-1.14,1.14) | rot(90,0,0) | mat("tr_glass",color=(0.05,0.08,0.12),metallic=0.6,roughness=0.08) | group("truck/body")
+wipers = tube([(-4.01,0.5,1.77),(-3.93,0.05,2.02)],r=0.012) | add(tube([(-4.01,-0.35,1.77),(-3.93,-0.8,2.02)],r=0.012)) | mat("tr_dark",color=DARK,roughness=0.7) | group("truck/body")
+doorline = box(0.016,2.272,1.5,at=[(-2.7,0,1.68),(-3.78,0,1.3)]) | intersect(box(3,2.272,0.95,at=(-3.2,0,1.35))) | mat("tr_dark",color=DARK,roughness=0.7) | group("truck/body")
+handles = box(0.16,0.03,0.035,at=[(-2.86,1.15,1.55),(-2.86,-1.15,1.55)]) | bevel("all",0.008) | mat("tr_dark",color=DARK,roughness=0.7) | group("truck/body")
+grille = box(0.03,1.3,0.035,at=[(-4.045,0,1.12+0.07*i) for i in range(5)]) | mat("tr_dark",color=DARK,roughness=0.7) | group("truck/body")
+bumper = box(0.26,2.3,0.34,at=(-4.0,0,0.66)) | bevel("all",0.05,segs=2) | cut(box(0.06,0.5,0.1),at=(-4.13,0,0.62)) | mat("tr_dark",color=DARK,roughness=0.7) | group("truck/body")
+lampbox = box(0.06,0.42,0.24,at=[(-4.035,0.84,1.06),(-4.035,-0.84,1.06)]) | bevel("all",0.015) | mat("tr_dark",color=DARK,roughness=0.7) | group("truck/body")
+lamps = cyl(0.085,0.03,segs=24,axis=x,at=[(-4.07,0.76,1.06),(-4.07,-0.76,1.06),(-4.07,0.94,1.06),(-4.07,-0.94,1.06)]) | mat("tr_lamp",color=(1,0.95,0.78),emissive=(0.7,0.62,0.4)) | group("truck/body")
+mirrors = box(0.07,0.2,0.36,at=[(-3.82,1.36,2.05),(-3.82,-1.36,2.05)]) | bevel("all",0.02) | add(tube([(-3.72,1.1,2.35),(-3.82,1.36,2.35),(-3.82,1.36,2.2)],r=0.014)) | add(tube([(-3.72,-1.1,2.35),(-3.82,-1.36,2.35),(-3.82,-1.36,2.2)],r=0.014)) | mat("tr_dark",color=DARK,roughness=0.7) | group("truck/body")
+steps = box(0.42,0.12,0.04,at=[(-2.62,1.1,0.5),(-2.62,-1.1,0.5)]) | mat("tr_dark",color=DARK,roughness=0.7) | group("truck/body")
+deflector = extrude2d([(-3.4,2.7),(-2.5,2.7),(-2.5,3.16),(-2.62,3.16)],-0.95,0.95) | rot(90,0,0) | bevel("all",0.03) | mat("tr_blue",color=BLUE,roughness=0.35) | group("truck/body")
+markers = box(0.05,0.12,0.04,at=[(-3.5,-0.8+0.4*i,2.735) for i in range(5)]) | mat("tr_amber",color=(1,0.7,0.1),emissive=(0.6,0.35,0.03)) | group("truck/body")
+
+# --- cargo body: floor, ribbed walls, frame posts, rails, lashing track
+bed = box(4.6,2.3,0.1,at=(0,0,1.0)) | mat("tr_deck",color=(0.5,0.43,0.35),roughness=0.8) | group("truck/body")
+walls = box(4.6,0.05,2.2,at=[(0,1.125,2.15),(0,-1.125,2.15)]) | add(box(0.05,2.3,2.2),at=(-2.275,0,2.15)) | add(box(4.6,2.3,0.06),at=(0,0,3.28)) | mat("tr_white",color=WHITE,roughness=0.5) | group("truck/body")
+ribs = box(0.1,0.03,1.98,at=[(-2.05+0.315*i,1.16,2.18) for i in range(14)]) | add(box(0.1,0.03,1.98),at=[(-2.05+0.315*i,-1.16,2.18) for i in range(14)]) | bevel("vertical",0.012) | mat("tr_white",color=WHITE,roughness=0.5) | group("truck/body")
+frame = box(4.66,0.07,0.12,at=[(0,1.16,1.03),(0,-1.16,1.03),(0,1.15,3.27),(0,-1.15,3.27)]) | add(box(0.09,0.09,2.36),at=[(-2.28,1.14,2.14),(-2.28,-1.14,2.14),(2.28,1.14,2.14),(2.28,-1.14,2.14)]) | add(box(0.09,2.3,0.12),at=[(2.28,0,3.27),(2.28,0,0.99)])
+  | mat("tr_alu",color=(0.75,0.77,0.8),metallic=0.9,roughness=0.35) | group("truck/body")
+stripe = box(4.4,0.012,0.24,at=[(0,1.182,1.66),(0,-1.182,1.66)]) | mat("tr_blue",color=BLUE,roughness=0.35) | group("truck/body")
+track = box(4.4,0.02,0.06,at=[(0,1.09,1.75),(0,-1.09,1.75),(0,1.09,2.5),(0,-1.09,2.5)]) | mat("tr_alu",color=(0.75,0.77,0.8),metallic=0.9,roughness=0.35) | group("truck/body")
+taillamp = box(0.04,0.3,0.1,at=[(2.28,0.85,0.72),(2.28,-0.85,0.72)]) | mat("tr_red",color=(0.85,0.06,0.06),emissive=(0.4,0.02,0.02)) | group("truck/body")
+reflect = box(0.14,0.012,0.05,at=[(-1.9+0.76*i,1.2,1.03) for i in range(6)]) | add(box(0.14,0.012,0.05),at=[(-1.9+0.76*i,-1.2,1.03) for i in range(6)]) | mat("tr_amber",color=(1,0.7,0.1),emissive=(0.6,0.35,0.03)) | group("truck/body")
+
+# --- rear doors swung open: panel, frame, two lock rods with handles, hinges
+_door = box(1.1,0.05,2.2,at=(2.88,1.2,2.15)) | bevel("all",0.01)
+doors = _door | mirror(y) | mat("tr_white",color=WHITE,roughness=0.5) | group("truck/body")
+_rods = cyl(0.018,2.14,segs=10,at=[(2.72,1.245,2.15),(3.12,1.245,2.15)]) | add(box(0.05,0.05,0.07),at=[(2.72,1.245,1.3),(3.12,1.245,1.3),(2.72,1.245,3.0),(3.12,1.245,3.0)]) | add(box(0.26,0.02,0.035),at=[(2.84,1.27,1.72),(3.24,1.27,1.72)]) | add(box(0.16,0.05,0.07),at=[(2.38,1.2,1.3+0.55*i) for i in range(4)])
+rods = _rods | mirror(y) | mat("tr_alu",color=(0.75,0.77,0.8),metallic=0.9,roughness=0.35) | group("truck/body")
+
+# --- wheels: front single, rear twin; treaded tyre, dished rim, nuts
+_tyre = revolve([(0.25,-0.13),(0.41,-0.145),(0.45,-0.11),(0.45,0.11),(0.41,0.145),(0.25,0.13)],segs=44) | cut(cyl(0.25,1,segs=32)) | cut(pipe(0.47,0.435,0.014),at=[(0,0,-0.05),(0,0,0.05)]) | rot(90,0,0)
+_rim = revolve([(0,-0.1),(0.08,-0.1),(0.1,-0.02),(0.19,-0.02),(0.22,-0.12),(0.255,-0.13),(0.255,0.13),(0.22,0.12),(0.19,0.02),(0.1,0.02),(0.08,0.1),(0,0.1)],segs=32) | rot(90,0,0)
+_nuts = cyl(0.016,0.09,segs=6) | radial(8,r=0.145) | rot(90,0,0)
+tyres = union([_tyre | move(-3.15,1.0,0.45), _tyre | move(-3.15,-1.0,0.45), _tyre | move(1.2,1.0,0.45), _tyre | move(1.2,-1.0,0.45), _tyre | move(1.2,0.69,0.45), _tyre | move(1.2,-0.69,0.45)]) | smooth(30) | mat("tr_tyre",color=(0.05,0.05,0.055),roughness=0.9) | group("truck/body")
+rims = union([_rim | move(-3.15,1.0,0.45), _rim | move(-3.15,-1.0,0.45), _rim | move(1.2,1.0,0.45), _rim | move(1.2,-1.0,0.45)]) | smooth(30) | mat("tr_rim",color=(0.82,0.83,0.85),metallic=0.4,roughness=0.4) | group("truck/body")
+nuts = union([_nuts | move(-3.15,1.0,0.45), _nuts | move(-3.15,-1.0,0.45), _nuts | move(1.2,1.0,0.45), _nuts | move(1.2,-1.0,0.45)]) | mat("tr_alu",color=(0.75,0.77,0.8),metallic=0.9,roughness=0.35) | group("truck/body")

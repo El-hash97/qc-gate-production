@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ViewGizmo, viewPose, type ViewAxis } from './ViewGizmo';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import {
@@ -223,23 +224,48 @@ export default function FinishingLine3D({
     flyView.current = (axis) => { fly = viewPose(axis, hall, home); };
     controls.addEventListener('start', () => { fly = null; });
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.2));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.2);
-    sun.position.set(10, 30, 15);
-    scene.add(sun);
+    // Soft reflections of a generic room, so bare metal does not render black
+    // (set on the metals only, in `shade`: cheaper than scene.environment).
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const env = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    pmrem.dispose();
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+    sun.position.set(ROOM.x1 - 6, 30, 33);
+    sun.target.position.set(1, 0, 19);
+    // ponytail: only the fixed plant casts, drawn once per model load; moving
+    // parts cast nothing. Set autoUpdate (one more pass a frame) if they should.
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.autoUpdate = false;
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0012; // no normalBias: some faces of the Blender model are inside out
+    Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 5, far: 70 });
+    scene.add(sun, sun.target);
+    const shade = (root: THREE.Object3D, cast: boolean) => {
+      root.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        const mats: THREE.MeshStandardMaterial[] = [o.material].flat();
+        o.receiveShadow = true;
+        o.castShadow = cast && !mats.some((m) => m.transparent);
+        for (const m of mats) if (m.metalness > 0.5) Object.assign(m, { envMap: env.texture, envMapIntensity: 0.22 });
+      });
+      renderer.shadowMap.needsUpdate = true;
+    };
 
     const surfaces = createSurfaces();
     const floorMat = surfaces.apply(new THREE.MeshStandardMaterial(), 'concrete', true);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.x1 - ROOM.x0, ROOM.z1 - ROOM.z0), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set((ROOM.x0 + ROOM.x1) / 2, -0.02, (ROOM.z0 + ROOM.z1) / 2);
+    shade(floor, false);
     scene.add(floor);
     const room = makeRoom();
     for (const m of [room.wall, room.plinth]) surfaces.apply(m, 'wall', true);
     for (const m of [room.steel, room.shutter]) surfaces.apply(m, 'paint', true);
     scene.add(room.group);
     // columns, windows, pipes, doors, fire points and floor markings
-    scene.add(loadProp('building', surfaces.applyModel));
+    scene.add(loadProp('building', (root) => { surfaces.applyModel(root); shade(root, false); }));
     // workflow boards on the empty floor east of the line, Baritori end to Line Repair
     const boards = createWorkflowBoards(WORKFLOW_CARDS, 15.5, -3, 3.1);
     scene.add(boards.group);
@@ -309,6 +335,7 @@ export default function FinishingLine3D({
         machines.push({ id, mats });
       });
       surfaces.applyModel(gltf.scene); // after the clones above: clone() drops shader hooks
+      shade(gltf.scene, true);
       scene.add(gltf.scene);
       hideFlat();
     });
@@ -323,6 +350,7 @@ export default function FinishingLine3D({
         if (obj instanceof THREE.SkinnedMesh) obj.frustumCulled = false;
       });
       surfaces.applyModel(gltf.scene);
+      shade(gltf.scene, false);
       scene.add(gltf.scene);
       // One clip per moving object on the Blender timeline. Station clips are
       // driven by the simulation (and hold still where no block passes);
@@ -380,7 +408,7 @@ export default function FinishingLine3D({
 
 
 
-    const forklift = makeForklift(surfaces.applyModel);
+    const forklift = makeForklift((root) => { surfaces.applyModel(root); shade(root, false); });
     forklift.group.rotation.y = Math.PI; // parked facing the stub end
     forklift.group.position.set(FORKLIFT_HOME[0], 0, FORKLIFT_HOME[1]);
     scene.add(forklift.group);
@@ -393,11 +421,12 @@ export default function FinishingLine3D({
         if (obj instanceof THREE.Mesh) (obj.material as THREE.Material).clippingPlanes = outside;
       });
       surfaces.applyModel(root);
+      shade(root, false);
     });
     truck.position.set(TRUCK_DOCK[0], 0, TRUCK_DOCK[1]);
     scene.add(truck);
     // doors, louvres, cabinets, ducts and bolts on the plain machine housings
-    scene.add(loadProp('machine-details', surfaces.applyModel));
+    scene.add(loadProp('machine-details', (root) => { surfaces.applyModel(root); shade(root, true); }));
 
     const blockBoxGeo = new THREE.BoxGeometry(...BLOCK_SIZE);
     const blockMats = Object.fromEntries(
@@ -604,6 +633,7 @@ export default function FinishingLine3D({
       blockBoxGeo.dispose();
       blockStlGeo?.dispose();
       surfaces.dispose();
+      env.dispose();
       Object.values(blockMats).forEach((m) => m.dispose());
       renderer.dispose();
       callouts.dispose();

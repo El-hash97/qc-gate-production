@@ -20,6 +20,7 @@ import { createStationAnim, type StationClip } from './stationAnim';
 import { stationDetail } from '@/utils/stationDetails';
 import { WORKFLOW_CARDS, cardRows } from '@/utils/workflowCards';
 import { createWorkflowBoards } from './workflowBoards';
+import { createSurfaces } from './surfaceNoise';
 import { createPins, createTags } from './stationPins';
 import { PINS, type PinId } from '@/utils/stationPinData';
 import type { Theme } from '@/hooks/useTheme';
@@ -90,7 +91,7 @@ function makeRoom() {
   for (let i = 0; i < 6; i++) {
     box(0.6, 0.01, GATE.w / 6, x0 + 0.5, 0.005, g0 + (i + 0.5) * (GATE.w / 6), i % 2 ? plinth : steel);
   }
-  return { group: g, wall, plinth };
+  return { group: g, wall, plinth, steel, shutter };
 }
 
 interface Props {
@@ -350,12 +351,15 @@ export default function FinishingLine3D({
     sun.position.set(10, 30, 15);
     scene.add(sun);
 
-    const floorMat = new THREE.MeshStandardMaterial();
+    const surfaces = createSurfaces();
+    const floorMat = surfaces.apply(new THREE.MeshStandardMaterial(), 'concrete', true);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.x1 - ROOM.x0, ROOM.z1 - ROOM.z0), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set((ROOM.x0 + ROOM.x1) / 2, -0.02, (ROOM.z0 + ROOM.z1) / 2);
     scene.add(floor);
     const room = makeRoom();
+    for (const m of [room.wall, room.plinth]) surfaces.apply(m, 'wall', true);
+    for (const m of [room.steel, room.shutter]) surfaces.apply(m, 'paint', true);
     scene.add(room.group);
     // workflow boards on the empty floor east of the line, Baritori end to Line Repair
     const boards = createWorkflowBoards(WORKFLOW_CARDS, 15.5, -3, 3.1);
@@ -425,6 +429,7 @@ export default function FinishingLine3D({
         });
         machines.push({ id, mats });
       });
+      surfaces.applyModel(gltf.scene); // after the clones above: clone() drops shader hooks
       scene.add(gltf.scene);
       hideFlat();
     });
@@ -438,6 +443,7 @@ export default function FinishingLine3D({
       gltf.scene.traverse((obj) => {
         if (obj instanceof THREE.SkinnedMesh) obj.frustumCulled = false;
       });
+      surfaces.applyModel(gltf.scene);
       scene.add(gltf.scene);
       // One clip per moving object on the Blender timeline. Station clips are
       // driven by the simulation (and hold still where no block passes);
@@ -489,6 +495,7 @@ export default function FinishingLine3D({
     const reworkPallet = yellow();
     reworkPallet.position.set(REWORK_PALLET[0], REWORK_PALLET_TOP, REWORK_PALLET[1]);
     scene.add(collectPallet, forkPallet, reworkPallet);
+    for (const p of [ngPallet, collectPallet, forkPallet, reworkPallet]) surfaces.applyModel(p);
     // Station name tags (glass, like the pins); one with a detail card opens it.
     const nameTags = createTags(mount, STATIONS, (id) => stationDetail(id) !== null, (id) => select.current?.(id));
 
@@ -497,6 +504,7 @@ export default function FinishingLine3D({
     const forklift = makeForklift();
     forklift.group.rotation.y = Math.PI; // parked facing the stub end
     forklift.group.position.set(FORKLIFT_HOME[0], 0, FORKLIFT_HOME[1]);
+    surfaces.applyModel(forklift.group);
     scene.add(forklift.group);
     // Past the gate the truck (and its load) is outside: cut away at the west wall.
     renderer.localClippingEnabled = true;
@@ -506,14 +514,15 @@ export default function FinishingLine3D({
     truck.traverse((obj) => {
       if (obj instanceof THREE.Mesh) (obj.material as THREE.Material).clippingPlanes = outside;
     });
+    surfaces.applyModel(truck);
     scene.add(truck);
 
     const blockBoxGeo = new THREE.BoxGeometry(...BLOCK_SIZE);
     const blockMats = Object.fromEntries(
-      Object.entries(BLOCK_COLORS).map(([k, c]) => [k, new THREE.MeshStandardMaterial({ color: c, clippingPlanes: outside })]),
+      Object.entries(BLOCK_COLORS).map(([k, c]) => [k, surfaces.apply(new THREE.MeshStandardMaterial({ color: c, clippingPlanes: outside }), 'cast')]),
     ) as Record<BlockColor, THREE.MeshStandardMaterial>;
     // out of the Spray Booth: black paint with a soft sheen, as the real block leaves it
-    const paintedMat = new THREE.MeshStandardMaterial({ color: 0x1c1d21, metalness: 0.35, roughness: 0.42, clippingPlanes: outside });
+    const paintedMat = surfaces.apply(new THREE.MeshStandardMaterial({ color: 0x1c1d21, metalness: 0.35, roughness: 0.42, clippingPlanes: outside }), 'cast');
     const blockMat = (b: Sim['blocks'][number]) => (sprayed(b) ? paintedMat : blockMats[b.color]);
     // The visible block is the user's BC 2TR mesh (asset/BC 2TR.stl). It is
     // re-seated onto the placeholder box's footprint [length, height, width]
@@ -712,6 +721,7 @@ export default function FinishingLine3D({
       });
       blockBoxGeo.dispose();
       blockStlGeo?.dispose();
+      surfaces.dispose();
       Object.values(blockMats).forEach((m) => m.dispose());
       renderer.dispose();
       callouts.dispose();

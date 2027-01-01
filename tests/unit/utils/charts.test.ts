@@ -1,22 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
-  hourlySeries, hourlyOeeSeries, pareto, flaskTypeMatrix, cavityTypeMatrix, expandCavities, lotDefectData, padLabels,
+  hourlySeries, hourlyOeeSeries, pareto, flaskTypeMatrix, cavityTypeMatrix, expandCavities, lotDefectData,
   overDimensiByDie, overDimensiCombos,
 } from '@/utils/charts';
 import type { EntryLog } from '@/lib/types';
-
-describe('padLabels', () => {
-  it('pads up to 4 blank, distinct slots and leaves real labels first', () => {
-    const out = padLabels(['A', 'B']);
-    expect(out.length).toBe(4);
-    expect(out.slice(0, 2)).toEqual(['A', 'B']);
-    expect(new Set(out).size).toBe(4); // fillers are distinct categories
-  });
-
-  it('leaves a list that already meets the minimum untouched', () => {
-    expect(padLabels(['A', 'B', 'C', 'D', 'E'])).toEqual(['A', 'B', 'C', 'D', 'E']);
-  });
-});
 
 describe('hourlySeries', () => {
   it('sorts hours and accumulates a running total of ok+repair+ng', () => {

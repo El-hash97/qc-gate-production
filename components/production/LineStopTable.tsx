@@ -1,42 +1,42 @@
 import type { LineStop } from '@/lib/types';
 import { stopDuration, stopLabel, totalLineStopMinutes, formatDuration } from '@/utils/lineStop';
 import { stationTitle } from '@/utils/workflowCards';
-import summary from './DefectRepairSummary.module.css';
-import styles from './LineStop.module.css';
+import { EmptyState } from './ChartState';
+import styles from './LineStopTable.module.css';
 
-export function LineStopTable({ stops = [], now = null }: { stops?: LineStop[]; now?: Date | null }) {
+// Stops still going on first (they need someone now), then the latest.
+// `clean`: the shift has produced, so an empty list is good news.
+export function LineStopTable({ stops = [], now = null, clean = false }: { stops?: LineStop[]; now?: Date | null; clean?: boolean }) {
   if (stops.length === 0) {
-    return <div className={summary.empty}>Belum ada line stop</div>;
+    return clean
+      ? <EmptyState icon="check" title="Tidak ada line stop" />
+      : <EmptyState icon="chart" title="Belum ada line stop" sub="Dicatat dari menu Input" />;
   }
 
   // An archived record has no `now`: its stops are all closed, so the clock
   // only backgrounds an ongoing stop's duration (if any slipped through).
   const clock = now ?? new Date();
+  const ordered = [...stops].reverse().sort((a, b) => Number(!!a.end) - Number(!!b.end));
 
   return (
-    <table className={styles.table}>
-      <thead>
-        <tr><th>Waktu</th><th>Problem</th><th>Countermeasure</th><th>Kategori</th><th>Durasi</th></tr>
-      </thead>
-      <tbody>
-        {stops.map((s, i) => (
-          <tr key={i}>
-            <td>{stopLabel(s)}</td>
-            <td>{s.problem}</td>
-            <td>{s.countermeasure || '—'}</td>
-            <td><span className={styles.badge}>{s.category}{s.station && ` · ${stationTitle(s.station)}`}</span></td>
-            <td>{formatDuration(stopDuration(s, clock))}</td>
-          </tr>
+    <div className={styles.root}>
+      <ul className={styles.list}>
+        {ordered.map((s, i) => (
+          <li key={i} className={s.end ? styles.stop : styles.ongoing}>
+            <div className={styles.text}>
+              <div className={styles.problem}>
+                <span>{s.problem}</span>
+                <span className={styles.tag}>{s.category}{s.station && ` · ${stationTitle(s.station)}`}</span>
+              </div>
+              <div className={styles.meta}>{s.end ? stopLabel(s) : `Sejak ${s.start}`} · {s.countermeasure || 'tanpa countermeasure'}</div>
+            </div>
+            <b>{formatDuration(stopDuration(s, clock))}</b>
+          </li>
         ))}
-      </tbody>
+      </ul>
       {stops.length > 1 && (
-        <tfoot>
-          <tr>
-            <td colSpan={4}>Total Line Stop</td>
-            <td>{formatDuration(totalLineStopMinutes(stops, clock))}</td>
-          </tr>
-        </tfoot>
+        <div className={styles.total}><span>Total</span><b>{formatDuration(totalLineStopMinutes(stops, clock))}</b></div>
       )}
-    </table>
+    </div>
   );
 }

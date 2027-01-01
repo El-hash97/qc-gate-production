@@ -1,39 +1,26 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
-
-const chartSpy = vi.fn();
-vi.mock('react-chartjs-2', () => ({
-  Chart: (props: any) => { chartSpy(props); return <div data-testid="chart" />; },
-}));
-vi.mock('@/lib/chartSetup', () => ({}));
-
+import { describe, it, expect } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
 import { LotDefectChart } from '@/components/production/LotDefectChart';
-import { PRODUCT_LINE_COLOR } from '@/lib/types';
 import type { EntryLog } from '@/lib/types';
 
 describe('LotDefectChart', () => {
-  beforeEach(() => chartSpy.mockClear());
-
-  it('one dataset per product line, coloured by product identity, y-axis capped at the highest lot', () => {
+  it('one column per lot in number order; same lot + defect add up, details in the title', () => {
     const logs: EntryLog[] = [
-      { kind: 'defect', line: 3, type: 'Dross', qty: 1, lot: '12', flask: '1-6' },
       { kind: 'defect', line: 4, type: 'Dross', qty: 2, lot: '20', flask: '3' },
+      { kind: 'defect', line: 3, type: 'Dross', qty: 1, lot: '9', flask: '1-6' },
+      { kind: 'repair', line: 1, type: 'Dross', qty: 1, lot: '20', flask: '2' },
     ];
     render(<LotDefectChart logs={logs} />);
-    const cfg = chartSpy.mock.calls[0][0];
-    const ds = cfg.data.datasets;
-    expect(ds).toHaveLength(2);
-    expect(ds[0].borderColor).toBe(PRODUCT_LINE_COLOR[3]);
-    expect(ds[1].borderColor).toBe(PRODUCT_LINE_COLOR[4]);
-    expect(ds[1].data[0]).toMatchObject({ x: 'Dross', y: 20, flask: '3', qty: 2 });
-    expect(cfg.options.scales.y.max).toBe(20);
-    // integer step giving ~9-10 numbered ticks (ceil(20/9) = 3)
-    expect(cfg.options.scales.y.ticks.stepSize).toBe(3);
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Lot 9', 'Lot 20']);
+    const cells = within(screen.getByRole('row', { name: /Dross/ })).getAllByRole('cell');
+    expect(cells.map((c) => c.textContent)).toEqual(['1', '3']);
+    expect(cells[1].title).toContain('Crankshaft · Cavity 3: 2 pcs');
+    expect(cells[1].title).toContain('BC 1TR · Flask 2: 1 pcs');
   });
 
-  it('shows an empty state when no log has a numeric lot', () => {
-    render(<LotDefectChart logs={[{ kind: 'defect', line: 1, type: 'X', qty: 1, lot: 'n/a', flask: '1' }]} />);
-    expect(screen.getByText('Belum ada data')).toBeInTheDocument();
-    expect(chartSpy).not.toHaveBeenCalled();
+  it('shows `empty` when no log has a numeric lot', () => {
+    render(<LotDefectChart logs={[{ kind: 'defect', line: 1, type: 'X', qty: 1, lot: 'n/a', flask: '1' }]} empty={<p>kosong</p>} />);
+    expect(screen.getByText('kosong')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 });

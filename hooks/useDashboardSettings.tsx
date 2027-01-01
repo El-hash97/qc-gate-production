@@ -6,7 +6,6 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 // login) so the choice affects the Dashboard for everyone on that device,
 // logged in or not. Only the toggle UI itself is login-gated (see TopNav).
 export const PANELS = [
-  { id: 'distribution', label: 'Production Distribution' },
   { id: 'hourlyChart', label: 'Hourly Production' },
   { id: 'lineStop', label: 'Line Stop' },
   { id: 'hourlyTable', label: 'Hourly (Tabel)' },
@@ -14,11 +13,9 @@ export const PANELS = [
   { id: 'paretoNg', label: 'Pareto Defect (NG)' },
   { id: 'paretoRepair', label: 'Pareto Repair' },
   { id: 'lineDefect', label: 'Pareto Defect per Line' },
-  { id: 'defectDetails', label: 'Defect Details' },
-  { id: 'repairDetails', label: 'Repair Details' },
   { id: 'heatmap', label: 'Flask/Cavity × Defect' },
   { id: 'lotDefect', label: 'Lot × Defect' },
-  { id: 'repairSuspect', label: 'Pareto Suspect Repair Berulang' },
+  { id: 'repairSuspect', label: 'Suspect Repair Berulang' },
   { id: 'entryLog', label: 'Lot/Flask Log' },
   { id: 'overDimensi', label: 'Pareto Over Dimensi per Die' },
 ] as const;

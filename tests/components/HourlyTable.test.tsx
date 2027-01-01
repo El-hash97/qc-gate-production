@@ -92,23 +92,47 @@ describe('HourlyTable', () => {
     expect(cells[5]).toHaveTextContent('45'); // 40 + 3 + 2
   });
 
-  it('colours Actual against Plan: red below, amber within 10%, green on target', () => {
+  it('flags Balance only when the hour missed its Plan by more than 10%, never the running hour', () => {
     render(
       <HourlyTable
         hourlyData={{
-          '07:00': { ok: 40, repair: 0, ng: 0 }, // 40 / 72 -> red
-          '08:00': { ok: 66, repair: 0, ng: 0 }, // 66 / 72 -> amber (>= 90%)
-          '09:00': { ok: 72, repair: 0, ng: 0 }, // 72 / 72 -> green
+          '07:00': { ok: 40, repair: 0, ng: 0 }, // 40 / 72 -> flagged
+          '08:00': { ok: 66, repair: 0, ng: 0 }, // 66 / 72 = 92% -> plain
+          '09:00': { ok: 10, repair: 0, ng: 0 }, // still running -> plain
         }}
         hourlyPlan={{ '07:00': 72, '08:00': 72, '09:00': 72 }}
         oee={{ '07:00': factors, '08:00': factors, '09:00': factors }}
+        runningHour="09:00"
       />,
     );
     const rows = screen.getAllByRole('row').slice(1);
-    const actual = (i: number) => within(rows[i]).getAllByRole('cell')[5];
-    expect(actual(0).className).toMatch(/rateBad/);
-    expect(actual(1).className).toMatch(/rateWarn/);
-    expect(actual(2).className).toMatch(/rateGood/);
+    const flagged = rows.map((r) => /rateBad/.test(within(r).getAllByRole('cell')[6].innerHTML));
+    expect(flagged).toEqual([true, false, false]);
+    expect(rows[2].className).toMatch(/running/);
+  });
+
+  it('marks OEE factors below 85% amber and below 60% red, and leaves the rest plain', () => {
+    render(
+      <HourlyTable
+        hourlyData={{ '07:00': { ok: 40, repair: 0, ng: 0 } }}
+        oee={{ '07:00': { av: 0.9, pe: 0.7, rq: 1, oee: 0.5 } }}
+      />,
+    );
+    expect(screen.getByText('90%').className).not.toMatch(/rateWarn|rateBad/);
+    expect(screen.getByText('70%').className).toMatch(/rateWarn/);
+    expect(screen.getByText('50%').className).toMatch(/rateBad/);
+  });
+
+  it('an hour still to run shows its Plan and dashes, not zeros', () => {
+    render(
+      <HourlyTable
+        hourlyData={{ '07:00': { ok: 0, repair: 0, ng: 0 } }}
+        hourlyPlan={{ '07:00': 72 }}
+        oee={{}}
+      />,
+    );
+    const cells = within(screen.getByRole('row', { name: /07:00/ })).getAllByRole('cell').map((c) => c.textContent);
+    expect(cells).toEqual(['07:00–08:00', '—', '—', '—', '72', '—', '—', '—', '—', '—', '—', '—', '—']);
   });
 
   it('adds a "/ N%" suffix to Actual only when the hour missed its Plan', () => {
@@ -149,10 +173,8 @@ describe('HourlyTable', () => {
     const rows = screen.getAllByRole('row').slice(1);
     const balance = (i: number) => within(rows[i]).getAllByRole('cell')[6];
     expect(balance(0)).toHaveTextContent('-32');
-    expect(balance(0).className).toMatch(/rateBad/);
     expect(balance(1)).toHaveTextContent(/^0$/);
     expect(balance(2)).toHaveTextContent('+8');
-    expect(balance(2).className).toMatch(/rateGood/);
   });
 
   it('shows a dash for Balance when the hour has no Plan', () => {

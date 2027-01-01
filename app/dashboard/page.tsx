@@ -27,12 +27,15 @@ const EMPTY_STATE: ProductionState = {
 };
 
 export default function DashboardPage() {
-  useLivePoll('dashboard');
-  const { state, isFetching, isError, updateState } = useProductionState({ poll: false });
+  const live = useLivePoll('dashboard');
+  const { state, isLoading, isError, updateState } = useProductionState({ poll: false });
   const { authed } = useAuth();
   // The line's screen keeps the Dashboard open all shift, so it drives the 07:10 / 19:50 auto reset.
   useAutoReset();
   const current = state ?? EMPTY_STATE;
+  // isPaused: the browser itself is offline, so the poll waits instead of failing.
+  const offline = isError || live.isError || live.isPaused;
+  const connectionStatus = offline ? (state ? 'stale' : 'offline') : isLoading ? 'loading' : 'online';
 
   const [view, setView] = useState<DashboardView>('bc');
   // Defect photos are per product group + chart type + defect name — "Semua"
@@ -91,7 +94,9 @@ export default function DashboardPage() {
         onEditLog={authed ? handleEditLog : undefined}
         hasPhoto={hasPhoto}
         onPhotoBarClick={(chartType, defectType) => setPhotoModal({ chartType, defectType })}
-        connectionStatus={isError ? 'offline' : isFetching ? 'syncing' : 'online'}
+        connectionStatus={connectionStatus}
+        lastUpdated={live.dataUpdatedAt || undefined}
+        onRetry={() => live.refetch()}
         exportMode="download" downloadPdfUrl={`/api/dashboard/pdf?view=${view}`}
       />
 

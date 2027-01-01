@@ -1,107 +1,75 @@
-'use client';
-
-import '@/lib/chartSetup';
-import { Chart } from 'react-chartjs-2';
+import type { ReactNode } from 'react';
 import type { EntryLog } from '@/lib/types';
-import { flaskTypeMatrix, cavityTypeMatrix, padLabels, type FlaskMatrix } from '@/utils/charts';
-import { useChartTheme } from '@/hooks/useTheme';
+import { flaskTypeMatrix, cavityTypeMatrix, type FlaskMatrix } from '@/utils/charts';
+import styles from './DefectHeatmap.module.css';
 
-// rows (flask/cavity) x defect-type heatmap — cell colour tracks the summed qty,
-// so a repeatedly-bad flask/cavity or a recurring defect stands out.
-function Heatmap({ matrix, dense = false }: { matrix: FlaskMatrix; dense?: boolean }) {
-  const { flasks: rows, types, cells, max } = matrix;
-  const ct = useChartTheme();
-  const tickFont = dense ? 8 : 9;
+export interface MatrixCell { row: string; col: string; v: number; tip: string }
 
-  // Rows come pre-floored by the matrix builders (flask 1..5, cavity 1..8). Pad
-  // the defect-type columns up to MIN_CHART_SLOTS so 1-2 types don't render as a
-  // few oversized cells. Every empty grid position gets a faint grey ghost cell
-  // so the whole matrix reads as a wireframe.
-  const cols = padLabels(types);
-  const realKeys = new Set(cells.map((c) => `${c.y}|${c.x}`));
-  const ghostCells = rows.flatMap((y) =>
-    cols.filter((x) => !realKeys.has(`${y}|${x}`)).map((x) => ({ x, y, v: 0, ghost: true })),
-  );
+// Defect types down, flask / cavity / lot across, pcs in the cell. Three fixed
+// steps (1, 2, 3+) instead of a scale to the maximum: one piece looks the same
+// on a quiet shift as on a bad one.
+export function DefectMatrix({ cols, cells, colName }: { cols: string[]; cells: MatrixCell[]; colName: string }) {
+  const totals = new Map<string, number>();
+  for (const c of cells) totals.set(c.row, (totals.get(c.row) ?? 0) + c.v);
+  const rows = [...totals.keys()].sort((a, b) => totals.get(b)! - totals.get(a)!);
+  const byKey = new Map(cells.map((c) => [`${c.row}|${c.col}`, c]));
 
   return (
-    <Chart
-      type="matrix"
-      data={{
-        datasets: [
-          {
-            label: 'Qty',
-            data: [...cells, ...ghostCells] as any,
-            backgroundColor: (ctx: any) => {
-              if (ctx.raw?.ghost) return 'rgba(148, 163, 184, 0.1)';
-              const v = ctx.raw?.v ?? 0;
-              const alpha = max === 0 ? 0 : 0.15 + 0.75 * (v / max);
-              return `rgba(220, 38, 38, ${alpha})`;
-            },
-            borderWidth: 1,
-            borderColor: ct.gridBorder,
-            width: (ctx: any) => (ctx.chart.chartArea?.width ?? 0) / cols.length - 2,
-            height: (ctx: any) => (ctx.chart.chartArea?.height ?? 0) / rows.length - 2,
-          } as any,
-        ],
-      }}
-      options={{
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: false,
-        plugins: {
-          legend: { display: false },
-          datalabels: { display: false },
-          tooltip: {
-            filter: (item: any) => !item.raw?.ghost,
-            callbacks: {
-              title: (items: any) => `${items[0].raw.y} · ${items[0].raw.x}`,
-              label: (item: any) => `Qty: ${item.raw.v}`,
-              afterLabel: (item: any) =>
-                item.raw.lots?.length ? `Lot: ${item.raw.lots.join(', ')}` : '',
-            },
-          },
-        },
-        scales: {
-          x: { type: 'category', labels: cols, offset: true, grid: { display: false }, ticks: { color: ct.tick, font: { size: tickFont }, maxRotation: 45 } },
-          y: { type: 'category', labels: rows, reverse: true, offset: true, grid: { display: false }, ticks: { color: ct.tick, font: { size: tickFont } } },
-        },
-      }}
+    // Many lots scroll sideways rather than squeeze until the headers touch.
+    <table className={styles.matrix} style={{ minWidth: 122 + cols.length * 40 }}>
+      <thead>
+        <tr><td />{cols.map((c) => <th key={c} scope="col">{colName} {c}</th>)}</tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row}>
+            <th scope="row" title={row}>{row}</th>
+            {cols.map((col) => {
+              const cell = byKey.get(`${row}|${col}`);
+              return <td key={col} data-tier={cell && Math.min(cell.v, 3)} title={cell?.tip}>{cell?.v}</td>;
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function FlaskTable({ matrix, colName, empty }: { matrix: FlaskMatrix; colName: string; empty: ReactNode }) {
+  // An entry without a flask number (CASPER doesn't record one) has no column.
+  const cells = matrix.cells.filter((c) => c.y.trim());
+  if (cells.length === 0) return <>{empty}</>;
+  return (
+    <DefectMatrix
+      colName={colName}
+      cols={matrix.flasks.filter((f) => f.trim())}
+      cells={cells.map((c) => ({
+        row: c.x, col: c.y, v: c.v,
+        tip: `${colName} ${c.y} · ${c.x}: ${c.v} pcs${c.lots.length ? ` · Lot ${c.lots.join(', ')}` : ''}`,
+      }))}
     />
   );
 }
 
-// variant: 'flask' (Block Cylinder), 'cavity' (Camshaft/Crankshaft, y = 1..8),
-// or 'both' — the "Semua" view, splitting one frame between flask x defect (BC
-// logs) and cavity x defect (shaft logs).
-export function DefectHeatmap({
-  logs,
-  variant,
-}: {
+// variant: 'flask' (Block Cylinder), 'cavity' (Camshaft/Crankshaft, 1..8), or
+// 'both' — the "Semua" view: flask x defect (BC logs) above cavity x defect
+// (shaft logs).
+export function DefectHeatmap({ logs, variant, empty = null }: {
   logs: EntryLog[];
   variant: 'flask' | 'cavity' | 'both';
+  empty?: ReactNode;
 }) {
-  const ct = useChartTheme();
+  if (variant === 'flask') return <FlaskTable matrix={flaskTypeMatrix(logs)} colName="Flask" empty={empty} />;
+  if (variant === 'cavity') return <FlaskTable matrix={cavityTypeMatrix(logs)} colName="Cavity" empty={empty} />;
 
-  if (variant === 'flask') return <Heatmap matrix={flaskTypeMatrix(logs)} />;
-  if (variant === 'cavity') return <Heatmap matrix={cavityTypeMatrix(logs)} />;
-
-  const captionStyle = { fontSize: 9, color: ct.tick, marginBottom: 2 } as const;
-  const bcLogs = logs.filter((log) => (log.group ?? 'bc') !== 'shaft');
-  const shaftLogs = logs.filter((log) => log.group === 'shaft');
+  const bc = flaskTypeMatrix(logs.filter((log) => (log.group ?? 'bc') !== 'shaft'));
+  const shaft = cavityTypeMatrix(logs.filter((log) => log.group === 'shaft'));
+  if (![...bc.cells, ...shaft.cells].some((c) => c.y.trim())) return <>{empty}</>;
+  const none = <div className={styles.none}>Belum ada entri</div>;
   return (
-    <div style={{ display: 'flex', gap: 8, width: '100%', height: '100%' }}>
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        <div style={captionStyle}>Flask (BC)</div>
-        <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
-          <Heatmap matrix={flaskTypeMatrix(bcLogs)} dense />
-        </div>
-      </div>
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        <div style={captionStyle}>Cavity (Cam / Crank)</div>
-        <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
-          <Heatmap matrix={cavityTypeMatrix(shaftLogs)} dense />
-        </div>
-      </div>
+    <div className={styles.both}>
+      <div><div className={styles.caption}>Flask (BC)</div><FlaskTable matrix={bc} colName="Flask" empty={none} /></div>
+      <div><div className={styles.caption}>Cavity (Cam / Crank)</div><FlaskTable matrix={shaft} colName="Cavity" empty={none} /></div>
     </div>
   );
 }

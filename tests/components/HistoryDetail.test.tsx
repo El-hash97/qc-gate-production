@@ -32,7 +32,7 @@ describe('HistoryDetail', () => {
     render(<ToastProvider><HistoryDetail record={record} /></ToastProvider>);
     expect(screen.getByRole('group', { name: 'Filter produk' })).toBeInTheDocument();
     expect(screen.getByText('Total Produksi')).toBeInTheDocument();
-    expect(screen.getByText('Production Distribution')).toBeInTheDocument();
+    expect(screen.getByText('Rincian per Produk')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
   });
 

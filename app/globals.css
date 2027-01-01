@@ -31,6 +31,38 @@
      (desktop monitors, TVs) zoom them up so they keep their share of the screen.
      Both axes gate each step so an ultrawide doesn't overflow vertically. */
   --ui-zoom: 1;
+
+  /* Dashboard design tokens (figcraft/qcgate-dashboard). hooks/useTheme.tsx mirrors
+     the ones Chart.js needs: a canvas can't read CSS variables. */
+  --page: #0f1115;
+  --card: #171a21;
+  --soft: #20242d;
+  --line: #262b35;
+  --line-strong: #434b5a;
+  --ink: #f1f3f6;
+  --ink-2: #c3c8d2;
+  --ink-3: #949cab;
+  --accent: #8aa4ff;
+  --accent-soft: #1f2740;
+  --ok: #2fa37c;
+  --ok-soft: #15302a;
+  --ok-text: #58cfa4;
+  --repair: #c98a10;
+  --repair-soft: #33280f;
+  --repair-text: #f0bb4a;
+  --repair-pale: #6b4d12;
+  --ng: #e5484d;
+  --ng-soft: #3a1b20;
+  --ng-text: #ff8a8e;
+  --wait: #7b8494;
+  --heat-1: #43222a;
+  --heat-2: #7c3038;
+  --heat-3: #d23c44;
+  --prog-start: #1a6b52;
+  --prog-mid: #1fae76;
+  --prog-end: #c0ed5b;
+  --prog-rest: #2b303b;
+  --skeleton: #232833;
 }
 
 /* Smaller or shorter screens zoom them down, so they keep the same share: a laptop
@@ -59,6 +91,35 @@
   --accent-red-soft-bg: rgba(220,38,38,0.10);
   --shadow-card: 0 1px 3px rgba(16,24,40,0.08), 0 1px 2px rgba(16,24,40,0.04);
   --shadow-popup: 0 20px 40px -12px rgba(16,24,40,0.18);
+
+  --page: #f6f7f9;
+  --card: #ffffff;
+  --soft: #eff1f4;
+  --line: #e6e8ec;
+  --line-strong: #c9ced7;
+  --ink: #16181d;
+  --ink-2: #454a55;
+  --ink-3: #636a77;
+  --accent: #3e63dd;
+  --accent-soft: #e9eefc;
+  --ok: #1f9d6b;
+  --ok-soft: #e4f4ed;
+  --ok-text: #0f7a50;
+  --repair: #e0a100;
+  --repair-soft: #fdf3d9;
+  --repair-text: #8a5c00;
+  --repair-pale: #f3d58a;
+  --ng: #c9303a;
+  --ng-soft: #fbe9ea;
+  --ng-text: #b3252f;
+  --wait: #8a93a3;
+  --heat-1: #f8dcdd;
+  --heat-2: #eca9ad;
+  --heat-3: #c9303a;
+  --prog-start: #0c4d3a;
+  --prog-mid: #169d68;
+  --prog-rest: #e4e4e4;
+  --skeleton: #e7eaee;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }

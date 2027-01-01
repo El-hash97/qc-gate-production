@@ -1,117 +1,82 @@
-/* OEE block for the dashboard status row: gauge on top, the three factors it
-   multiplies below it. Fixed to the exact footprint of the PIC card beside it
-   (PicCard.module.css) — width/height match on purpose, not just a floor, so
-   the two read as a matched pair of cards rather than a tall one next to a
-   wide one. Kept in sync by hand across the two CSS modules. */
 .card {
   display: flex;
-  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  min-width: 0;
+  padding: 16px 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.main { display: flex; flex-shrink: 0; flex-direction: column; }
+
+.label {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 18px;
-  box-sizing: border-box;
-  /* min-width/min-height alongside width/height — see PicCard.module.css's
-     .card for why the min- pair is needed too, not just width/height. */
-  width: 256px;
-  height: 168px;
-  min-width: 256px;
-  min-height: 168px;
-  flex-shrink: 0;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-left: 3px solid var(--accent-cyan);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--ink-2);
 }
 
-.gaugeWrap {
-  position: relative;
-  width: 76px;
-  height: 76px;
+.chipWarn, .chipBad {
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  background: var(--repair-soft);
+  color: var(--repair-text);
 }
+.chipBad { background: var(--ng-soft); color: var(--ng-text); }
 
-.gauge {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.track,
 .value {
-  fill: none;
-  stroke-width: 8;
-  stroke-linecap: round;
-}
-
-.track { stroke: var(--border-color); }
-
-/* The centred readout sits on top of the gauge; the ring's bottom gap leaves
-   room for the "OEE" caption. */
-.gaugeCenter {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  pointer-events: none;
-}
-
-.gaugeValue {
-  font-size: 19px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-
-.gaugeLabel {
-  font-size: 9px;
+  margin-top: 12px;
+  font-size: 36px;
+  line-height: 40px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-secondary);
-}
-
-.factors {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  width: 100%;
-}
-
-.factor {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 5px 10px;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-}
-
-.factorLabel {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-secondary);
-}
-
-.factorValue {
-  font-size: 14px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--ink);
 }
 
 .caption {
-  font-size: 10px;
-  color: var(--text-secondary);
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--ink-3);
 }
 
-/* Green from 85%, amber from 60%, red below — matching the Hourly table. The
-   arc takes its stroke from the same class, the numbers their text colour. */
-.good { color: var(--accent-green); stroke: var(--accent-green); }
-.warn { color: var(--accent-orange); stroke: var(--accent-orange); }
-.bad { color: var(--accent-red); stroke: var(--accent-red); }
+.factors {
+  display: flex;
+  flex: 0 1 122px;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.factor {
+  display: grid;
+  grid-template-columns: 20px minmax(16px, 48px) 38px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.factor b { font-weight: 500; text-align: right; color: var(--ink); }
+
+.track { height: 6px; border-radius: 99px; background: var(--soft); overflow: hidden; }
+.fill, .fillWarn { display: block; height: 100%; border-radius: 99px; background: var(--ink-3); }
+.fillWarn { background: var(--repair); }
+
+@media print {
+  .card { padding: 10px 12px; break-inside: avoid; }
+  .value { margin-top: 4px; font-size: 24px; line-height: 28px; }
+}

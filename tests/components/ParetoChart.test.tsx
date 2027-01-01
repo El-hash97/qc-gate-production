@@ -1,87 +1,36 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render } from '@testing-library/react';
-
-const chartSpy = vi.fn();
-vi.mock('react-chartjs-2', () => ({
-  Chart: (props: any) => { chartSpy(props); return <div data-testid="chart" />; },
-  Doughnut: () => null,
-}));
-vi.mock('@/lib/chartSetup', () => ({}));
-
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { ParetoChart } from '@/components/production/ParetoChart';
 
-const GHOST = 'rgba(148, 163, 184, 0.15)';
-
 describe('ParetoChart', () => {
-  beforeEach(() => {
-    chartSpy.mockClear();
-  });
-
-  it('draws one vertical bar per type, tallest first, height in % of total', () => {
+  it('ranks the types, biggest first, with pcs and share of the total', () => {
     render(<ParetoChart data={{ 'Gomi Drag': 2, Kake: 6 }} />);
-    const [props] = chartSpy.mock.calls[0];
-    // vertical bars (not indexAxis: 'y'), single dataset — no cumulative line
-    expect(props.options.indexAxis).toBeUndefined();
-    expect(props.data.datasets).toHaveLength(1);
-    // padded to >= 4 category slots so 2 types don't draw as giant bars
-    expect(props.data.labels.length).toBe(4);
-    expect(props.data.labels.slice(0, 2)).toEqual(['Kake', 'Gomi Drag']);
-    // bar height = share of total (6/8, 2/8), then on-scale grey skeleton bars
-    expect(props.data.datasets[0].data.slice(0, 2)).toEqual([75, 25]);
-    expect(props.data.datasets[0].backgroundColor).toEqual([
-      '#dc2626', '#eab308', GHOST, GHOST,
-    ]);
-    // y axis ticks render as percentages
-    expect(props.options.scales.y.ticks.callback(50)).toBe('50%');
-    // pcs count above each real bar; without a click handler no icon is shown
-    expect(props.options.plugins.datalabels.formatter(75, { dataIndex: 0 })).toBe('6 pcs');
-    expect(props.options.plugins.datalabels.formatter(25, { dataIndex: 1 })).toBe('2 pcs');
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Kake675%', 'Gomi Drag225%']);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('renders a grey 4-slot wireframe when there is no data', () => {
-    render(<ParetoChart data={{}} />);
-    const [props] = chartSpy.mock.calls[0];
-    expect(props.data.labels.length).toBe(4);
-    expect(props.data.datasets[0].backgroundColor).toEqual([GHOST, GHOST, GHOST, GHOST]);
-    expect(props.data.datasets[0].data).toEqual([40, 40, 40, 40]);
+  it('names the suspect line next to the count', () => {
+    render(<ParetoChart data={{ 'Gas Hole Cope': 1 }} mappings={[{ id: 1, line: 'Melting', defectName: 'Gas Hole', product: 'bc' }]} />);
+    expect(screen.getByText('Melting')).toBeInTheDocument();
   });
 
-  it('shows a camera icon on the top bar once a photo exists', () => {
-    render(<ParetoChart data={{ Kake: 6 }} hasPhoto={() => true} onBarClick={vi.fn()} />);
-    const [props] = chartSpy.mock.calls[0];
-    expect(props.options.plugins.datalabels.formatter(100, { dataIndex: 0 })).toBe('6 pcs 📷');
+  it('shows `empty` and no bar when there is no data', () => {
+    render(<ParetoChart data={{}} onBarClick={vi.fn()} empty={<p>kosong</p>} />);
+    expect(screen.getByText('kosong')).toBeInTheDocument();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
 
-  it('shows plus icon on every bar without photo', () => {
-    render(<ParetoChart data={{ Kake: 6, 'Gomi Drag': 2 }} hasPhoto={() => false} onBarClick={vi.fn()} />);
-    const [props] = chartSpy.mock.calls[0];
-    expect(props.options.plugins.datalabels.formatter(100, { dataIndex: 0 })).toBe('6 pcs ➕');
-    expect(props.options.plugins.datalabels.formatter(100, { dataIndex: 1 })).toBe('2 pcs ➕');
-  });
-
-  it('clicking any real bar fires onBarClick with defect name', () => {
+  it('with onBarClick every row is a button that says whether a photo exists', async () => {
     const onBarClick = vi.fn();
-    render(<ParetoChart data={{ Kake: 6, 'Gomi Drag': 2 }} onBarClick={onBarClick} />);
-    const [props] = chartSpy.mock.calls[0];
-    props.options.onClick({}, [{ index: 0 }]);
-    expect(onBarClick).toHaveBeenCalledWith('Kake');
-    onBarClick.mockClear();
-    props.options.onClick({}, [{ index: 1 }]);
+    render(<ParetoChart data={{ Kake: 6, 'Gomi Drag': 2 }} hasPhoto={(t) => t === 'Kake'} onBarClick={onBarClick} />);
+    expect(screen.getByRole('button', { name: 'Kake, 6 pcs, lihat foto' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Gomi Drag, 2 pcs, tambah foto' }));
     expect(onBarClick).toHaveBeenCalledWith('Gomi Drag');
   });
 
-  it('clicking a ghost bar does not fire onBarClick', () => {
-    const onBarClick = vi.fn();
-    render(<ParetoChart data={{}} onBarClick={onBarClick} />);
-    const [props] = chartSpy.mock.calls[0];
-    props.options.onClick({}, [{ index: 0 }]);
-    expect(onBarClick).not.toHaveBeenCalled();
-  });
-
-  it('clicking without onBarClick does nothing', () => {
-    render(<ParetoChart data={{ Kake: 6 }} />);
-    const [props] = chartSpy.mock.calls[0];
-    // should not throw
-    expect(() => props.options.onClick({}, [{ index: 0 }])).not.toThrow();
+  it('lists the breakdown of a row that has one', () => {
+    render(<ParetoChart data={{ 'Die 3': 2 }} detail={() => ['F/R F · CC 2: 2 pcs']} />);
+    expect(screen.getByText('F/R F · CC 2: 2 pcs')).toBeInTheDocument();
   });
 });

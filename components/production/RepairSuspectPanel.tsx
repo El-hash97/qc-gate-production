@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { ParetoChart } from '@/components/production/ParetoChart';
 import type { DefectLineMapping, DefectProduct, EntryLog } from '@/lib/types';
 import { MIN_RUN, repairSuspects } from '@/utils/repairSuspect';
@@ -8,33 +8,24 @@ import styles from './RepairSuspectPanel.module.css';
 
 // Repairs that keep coming back from one die + lot in a row point at a mould
 // or core problem upstream: the totals, a Pareto per suspect line, and the runs.
-export function RepairSuspectPanel({ logs, mappings, product }: {
+export function RepairSuspectPanel({ logs, mappings, product, empty }: {
   logs: EntryLog[]; mappings: DefectLineMapping[]; product?: DefectProduct;
+  // Shown instead of three zeros and an empty table when nothing repeats.
+  empty: ReactNode;
 }) {
   const s = useMemo(() => repairSuspects(logs, mappings, product), [logs, mappings, product]);
 
   return (
     <div className={styles.root}>
-      <div className={styles.head}>
-        <div>
-          <div className={styles.title}>Pareto Suspect Repair Berulang</div>
-          <div className={styles.sub}>Repair dari No. Die dan Lot yang sama berturut-turut, termasuk jenis repair berbeda.</div>
-        </div>
-        <div className={styles.kpis}>
-          <div className={styles.kpi}><b>{s.pcs}</b><span>pcs repair suspect</span></div>
-          <div className={styles.kpi}><b>{s.runs}</b><span>rangkaian berulang</span></div>
-          <div className={styles.kpi}><b>{s.lines}</b><span>line terindikasi</span></div>
-        </div>
-      </div>
-
-      <div className={styles.body}>
-        <div className={styles.chart}>
+      {s.rows.length === 0 ? <div className={styles.empty}>{empty}</div> : (
+        <div className={styles.body}>
+          <div className={styles.kpis}>
+            <div><b>{s.pcs}</b><span>pcs suspect</span></div>
+            <div><b>{s.runs}</b><span>rangkaian</span></div>
+            <div><b>{s.lines}</b><span>line</span></div>
+          </div>
           <ParetoChart data={s.byLine} />
-        </div>
-        <div className={styles.tableWrap}>
-          {s.rows.length === 0 ? (
-            <div className={styles.empty}>Belum ada repair berulang di shift ini</div>
-          ) : (
+          <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>
                 <tr>
@@ -58,9 +49,9 @@ export function RepairSuspectPanel({ logs, mappings, product }: {
                 ))}
               </tbody>
             </table>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       <details className={styles.rules}>
         <summary>Aturan deteksi</summary>

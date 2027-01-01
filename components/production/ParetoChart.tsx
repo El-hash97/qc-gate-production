@@ -1,118 +1,107 @@
-'use client';
+import type { ReactNode } from 'react';
+import type { DefectLineMapping, DefectProduct } from '@/lib/types';
+import { pareto } from '@/utils/charts';
+import { suspectLinesFor } from '@/utils/defectLines';
+import styles from './ParetoChart.module.css';
 
-import '@/lib/chartSetup';
-import { Chart } from 'react-chartjs-2';
-import { pareto, padLabels } from '@/utils/charts';
-import { useChartTheme } from '@/hooks/useTheme';
+export type ParetoTone = 'ng' | 'repair';
 
-// Grey, low-opacity fill for the wireframe skeleton slots.
-const GHOST = 'rgba(148, 163, 184, 0.15)';
+export interface ParetoRow {
+  label: string;
+  count: number;
+  percent: number;
+  // Suspect line(s), quiet text beside the count.
+  hint?: string;
+  // Breakdown lines, opened by clicking the row.
+  detail?: string[];
+  onClick?: () => void;
+  hasPhoto?: boolean;
+}
 
-// Pareto bars, worst offender first: red, then yellow, orange, warm fades.
-const PARETO_COLORS = ['#dc2626', '#eab308', '#f97316', '#f59e0b', '#fb923c', '#facc15', '#fdba74'];
+function PhotoIcon({ has }: { has: boolean }) {
+  return (
+    <svg className={has ? styles.photo : undefined} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {has
+        ? <><path d="M3 8h4l2-3h6l2 3h4v11H3z" /><circle cx="12" cy="13" r="3.5" /></>
+        : <path d="M12 5v14M5 12h14" />}
+    </svg>
+  );
+}
+
+// Ranked horizontal bars: names stay readable however many types there are, and
+// one type draws one row instead of one giant bar. Bar length = share of the
+// biggest row; only that one is in the full colour.
+export function ParetoRows({ rows, tone = 'ng' }: { rows: ParetoRow[]; tone?: ParetoTone }) {
+  const max = Math.max(0, ...rows.map((r) => r.count));
+  return (
+    <ul className={styles.list} data-tone={tone}>
+      {rows.map((r) => {
+        const body = (
+          <>
+            <span className={styles.head}>
+              <span className={styles.name}>{r.label}</span>
+              {r.hint && <span className={styles.hint} title={r.hint}>{r.hint}</span>}
+              <span className={styles.count}>{r.count}</span>
+              <span className={styles.pct}>{r.percent}%</span>
+              {r.onClick && <PhotoIcon has={!!r.hasPhoto} />}
+            </span>
+            <span className={styles.track}>
+              <span className={r.count === max ? styles.top : styles.bar} style={{ width: `${max ? (r.count / max) * 100 : 0}%` }} />
+            </span>
+          </>
+        );
+        return (
+          <li key={r.label} className={r.count === 0 ? styles.zero : undefined}>
+            {r.onClick ? (
+              <button type="button" className={styles.row} onClick={r.onClick} aria-label={`${r.label}, ${r.count} pcs, ${r.hasPhoto ? 'lihat' : 'tambah'} foto`}>{body}</button>
+            ) : r.detail?.length ? (
+              <details>
+                <summary className={styles.row}>{body}</summary>
+                <ul className={styles.detail}>{r.detail.map((line) => <li key={line}>{line}</li>)}</ul>
+              </details>
+            ) : (
+              <div className={styles.row}>{body}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 interface ParetoChartProps {
   data: Record<string, number>;
-  // Every real bar doubles as an upload/view button for a per-defect photo.
-  // hasPhoto is checked per defect label; onBarClick receives the defect name.
+  tone?: ParetoTone;
+  // Suspect Defect Line master data: each row also names the line(s) likely to
+  // be the source. `product` scopes it to one product ("Semua" omits it).
+  mappings?: DefectLineMapping[];
+  product?: DefectProduct;
+  // Every row doubles as an upload/view button for a per-defect photo.
   hasPhoto?: (defectType: string) => boolean;
   onBarClick?: (defectType: string) => void;
-  // Extra tooltip lines under a real bar (e.g. Over Dimensi combinations per die).
-  tooltipDetail?: (label: string) => string[];
+  // Breakdown under a row (e.g. Over Dimensi combinations per die).
+  detail?: (label: string) => string[];
+  // Shown instead of the rows when there is nothing to rank.
+  empty?: ReactNode;
 }
 
-// Vertical Pareto bar chart: one bar per defect/repair type, tallest (most
-// frequent) on the left. Bar height is that type's share of the total (y axis
-// in %); the raw pcs count sits above each bar. Sparse data is padded with
-// faint grey skeleton bars so 1-2 types don't render as giant blocks.
-export function ParetoChart({ data, hasPhoto, onBarClick, tooltipDetail }: ParetoChartProps) {
+export function ParetoChart({ data, tone, mappings, product, hasPhoto, onBarClick, detail, empty = null }: ParetoChartProps) {
   const { labels, counts } = pareto(data);
-  const ct = useChartTheme();
-
   const total = counts.reduce((sum, n) => sum + n, 0);
-  const pct = counts.map((n) => (total === 0 ? 0 : Math.round((n / total) * 100)));
-
-  const paddedLabels = padLabels(labels);
-  const real = counts.length;
-  const skeletonPct = real > 0 ? Math.max(...pct) : 40;
-  const barData = paddedLabels.map((_, i) => (i < real ? pct[i] : skeletonPct));
-  const barColor = paddedLabels.map((_, i) =>
-    i < real ? (PARETO_COLORS[i] ?? PARETO_COLORS[PARETO_COLORS.length - 1]) : GHOST,
-  );
-
-  // Leave hasPhoto/onBarClick undefined when view === 'all' (no photo slot).
-  const clickable = typeof onBarClick === 'function';
+  if (total === 0) return <>{empty}</>;
 
   return (
-    <Chart
-      type="bar"
-      data={{
-        labels: paddedLabels,
-        datasets: [
-          {
-            type: 'bar' as const,
-            data: barData,
-            backgroundColor: barColor,
-            borderRadius: 4,
-          },
-        ],
-      }}
-      options={{
-        responsive: true,
-        maintainAspectRatio: false,
-        // No animation on refresh — keeps the chart steady while the dashboard polls.
-        animation: false,
-        // Any real bar opens its defect-photo upload/view modal; ghost/skeleton bars do nothing.
-        onClick: (_event, elements) => {
-          const idx = elements[0]?.index;
-          if (idx == null || idx >= real || !clickable) return;
-          onBarClick?.(labels[idx]);
-        },
-        onHover: (event, elements) => {
-          const target = event.native?.target as HTMLElement | undefined;
-          if (!target) return;
-          const idx = elements[0]?.index;
-          target.style.cursor = idx != null && idx < real && clickable ? 'pointer' : 'default';
-        },
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              label: (c) => (c.dataIndex < real ? `${counts[c.dataIndex]} pcs (${pct[c.dataIndex]}%)` : ''),
-              afterBody: (items) => {
-                const idx = items[0]?.dataIndex;
-                return idx != null && idx < real && tooltipDetail ? tooltipDetail(labels[idx]) : [];
-              },
-            },
-          },
-          datalabels: {
-            display: (c) => c.datasetIndex === 0 && c.dataIndex < real,
-            color: ct.label,
-            anchor: 'end',
-            align: 'top',
-            offset: 2,
-            font: { weight: 'bold', size: 11 },
-            // Camera/plus icon per bar hints it's clickable and whether that defect already has a photo.
-            formatter: (_v, c) => {
-              if (c.dataIndex >= real) return '';
-              const label = labels[c.dataIndex];
-              const has = hasPhoto?.(label) ?? false;
-              const icon = clickable ? (has ? ' 📷' : ' ➕') : '';
-              return `${counts[c.dataIndex]} pcs${icon}`;
-            },
-          },
-        },
-        scales: {
-          x: { grid: { display: false }, ticks: { color: ct.tick, font: { size: 10 } } },
-          y: {
-            beginAtZero: true,
-            // headroom so the pcs label above the tallest bar isn't clipped
-            grace: '15%',
-            grid: { color: ct.grid },
-            ticks: { color: ct.tick, callback: (v) => `${v}%` },
-          },
-        },
-      }}
+    <ParetoRows
+      tone={tone}
+      rows={labels.map((label, i) => ({
+        label,
+        count: counts[i],
+        percent: Math.round((counts[i] / total) * 100),
+        hint: mappings && suspectLinesFor(label, mappings, product).join(', '),
+        detail: detail?.(label),
+        onClick: onBarClick && (() => onBarClick(label)),
+        hasPhoto: hasPhoto?.(label),
+      }))}
     />
   );
 }

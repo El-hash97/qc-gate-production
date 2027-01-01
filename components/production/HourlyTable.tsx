@@ -33,6 +33,9 @@ interface HourlyTableProps {
   // cycle time to measure against (B/C today); without it the Plan/Actual and
   // AV/PE/RQ/OEE columns aren't rendered at all.
   oee?: Record<string, OeeBreakdown>;
+  // The hour the clock is in on a live shift: tinted, and its Balance stays
+  // neutral because the Plan is for the full hour.
+  runningHour?: string;
 }
 
 // "07:00" -> "08:00"; "23:00" -> "00:00". The default window of an hour is the
@@ -88,23 +91,11 @@ function stopsText(stops: LineStop[], field: 'problem' | 'countermeasure'): stri
   return stops.map((s) => (field === 'problem' ? s.problem : s.countermeasure || '—')).join('; ');
 }
 
-// Green from 85%, amber from 60%, red below — a glance down the column shows
-// which hour cost the shift its OEE.
+// Only the hours that cost the shift its OEE are marked: amber below 85%, red
+// below 60%. A column full of green hides them.
 function rateClass(percent: number): string {
-  if (percent >= 85) return styles.rateGood;
+  if (percent >= 85) return styles.rate;
   if (percent >= 60) return styles.rateWarn;
-  return styles.rateBad;
-}
-
-// Actual vs Plan for the hour: green on/above plan, amber within 10%, red below.
-// Uncoloured when there's no plan for the hour. AV no longer follows this
-// comparison (it's driven by AV line stops now, see utils/oee.ts) — a missed
-// Plan shows up only here, as the colour plus the percentage in the cell text
-// below, not by pulling the AV column down too.
-function actualClass(actual: number, plan: number): string {
-  if (plan <= 0) return '';
-  if (actual >= plan) return styles.rateGood;
-  if (actual >= plan * 0.9) return styles.rateWarn;
   return styles.rateBad;
 }
 
@@ -116,22 +107,24 @@ function actualCellText(actual: number, plan: number): string {
 }
 
 // Actual − Plan, signed like the whiteboard's Balance column: "-32" short,
-// "+8" over, "0" exactly on Plan, "—" when the hour has no Plan.
-function BalanceCell({ actual, plan }: { actual: number; plan: number }) {
+// "+8" over, "0" exactly on Plan, "—" when the hour has no Plan. Red once the
+// hour missed its Plan by more than 10%.
+function BalanceCell({ actual, plan, running }: { actual: number; plan: number; running: boolean }) {
   if (plan <= 0) return <td>—</td>;
   const balance = actual - plan;
-  const className = balance < 0 ? styles.rateBad : balance > 0 ? styles.rateGood : '';
-  return <td className={className}>{balance > 0 ? `+${balance}` : balance}</td>;
+  return (
+    <td><span className={!running && actual < plan * 0.9 ? styles.rateBad : styles.rate}>{balance > 0 ? `+${balance}` : balance}</span></td>
+  );
 }
 
 function RateCell({ ratio }: { ratio: number }) {
   const percent = toPercent(ratio);
-  return <td className={rateClass(percent)}>{percent}%</td>;
+  return <td><span className={rateClass(percent)}>{percent}%</span></td>;
 }
 
 export function HourlyTable({
   hourlyData, hourlyWindow = {}, hourlyPlan, lineStopsByHour = {},
-  editable = false, onWindowChange, pinnedHour, onPinHour, oee,
+  editable = false, onWindowChange, pinnedHour, onPinHour, oee, runningHour,
 }: HourlyTableProps) {
   const sortedHours = sortHourKeys(Object.keys(hourlyData));
   const showPlan = oee !== undefined && hourlyPlan !== undefined;
@@ -156,9 +149,10 @@ export function HourlyTable({
           const plan = (hourlyPlan ?? {})[hour] ?? 0;
           const stops = lineStopsByHour[hour] ?? [];
           const pinned = hour === pinnedHour;
-          const touched = actual > 0 || stops.length > 0;
+          // An hour nobody has produced in yet keeps its Plan but has no numbers.
+          const touched = (actual > 0 || stops.length > 0) && (!showOee || factors !== undefined);
           return (
-            <tr key={hour}>
+            <tr key={hour} className={hour === runningHour ? styles.running : undefined}>
               <td>
                 <span className={styles.jamCell}>
                   {editable && onWindowChange ? (
@@ -179,19 +173,19 @@ export function HourlyTable({
                   )}
                 </span>
               </td>
-              <td className={touched ? undefined : styles.untouched}>{snap.ok}</td>
-              <td className={touched ? undefined : styles.untouched}>{snap.repair}</td>
-              <td className={touched ? undefined : styles.untouched}>{snap.ng}</td>
+              {(['ok', 'repair', 'ng'] as const).map((k) => (
+                touched ? <td key={k}>{snap[k]}</td> : <td key={k} className={styles.untouched}>—</td>
+              ))}
               {showPlan &&
                 (touched && factors ? (
                   <>
                     <td>{plan || '—'}</td>
-                    <td className={actualClass(actual, plan)}>{actualCellText(actual, plan)}</td>
-                    <BalanceCell actual={actual} plan={plan} />
+                    <td>{actualCellText(actual, plan)}</td>
+                    <BalanceCell actual={actual} plan={plan} running={hour === runningHour} />
                   </>
                 ) : (
                   <>
-                    <td className={styles.untouched}>—</td>
+                    <td className={styles.untouched}>{plan || '—'}</td>
                     <td className={styles.untouched}>—</td>
                     <td className={styles.untouched}>—</td>
                   </>
@@ -212,8 +206,9 @@ export function HourlyTable({
                     <td className={styles.untouched}>—</td>
                   </>
                 ))}
-              <td>{stopsText(stops, 'problem')}</td>
-              <td>{stopsText(stops, 'countermeasure')}</td>
+              {(['problem', 'countermeasure'] as const).map((k) => (
+                <td key={k} className={stops.length ? undefined : styles.untouched}>{stopsText(stops, k)}</td>
+              ))}
             </tr>
           );
         })}

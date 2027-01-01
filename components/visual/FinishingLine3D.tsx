@@ -22,6 +22,7 @@ import { stationDetail } from '@/utils/stationDetails';
 import { WORKFLOW_CARDS, cardRows } from '@/utils/workflowCards';
 import { createWorkflowBoards } from './workflowBoards';
 import { createSurfaces } from './surfaceNoise';
+import { createPostFx } from './postFx';
 import { WHEEL_R, loadProp, makeForklift } from './scultaModels';
 import { createPins, createTags } from './stationPins';
 import { PINS, type PinId } from '@/utils/stationPinData';
@@ -181,8 +182,9 @@ export default function FinishingLine3D({
     if (!mount) return;
 
     let renderer: THREE.WebGLRenderer;
+    const post = createPostFx();
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer = new THREE.WebGLRenderer({ antialias: post.antialias });
     } catch {
       // Old plant PCs/TVs without WebGL: keep the page (and its count tiles) alive.
       setNoWebGL(true);
@@ -606,7 +608,7 @@ export default function FinishingLine3D({
       const p = camera.position;
       const inside = p.x > roomMin.x && p.x < roomMax.x && p.z > roomMin.z && p.z < roomMax.z;
       p.y = Math.max(p.y, inside ? roomMin.y : ROOM.h + 1);
-      renderer.render(scene, camera);
+      post.render(renderer, scene, camera);
       gizmo.current?.(camera.quaternion);
       callouts.update(camera, sim, c, live.current.running, live.current.pins, ROOM.x0);
       nameTags.update(camera, live.current.labels, c, live.current.lineStop);
@@ -634,6 +636,7 @@ export default function FinishingLine3D({
       blockStlGeo?.dispose();
       surfaces.dispose();
       env.dispose();
+      post.dispose();
       Object.values(blockMats).forEach((m) => m.dispose());
       renderer.dispose();
       callouts.dispose();

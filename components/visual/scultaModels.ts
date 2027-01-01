@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { withBase } from '@/utils/basePath';
+import { LAMP_GLOW } from './postFx';
 
 // Models made in Sculta (scripts/sculta/*.sculta). The groups exist at once, so
 // the simulation can move them; the meshes drop in on load.
@@ -16,7 +17,10 @@ export function mergeByMaterial(node: THREE.Object3D): THREE.Mesh[] {
     const geo = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
     byMat.set(o.material, [...(byMat.get(o.material) ?? []), geo]);
   });
-  return [...byMat].map(([mat, geos]) => new THREE.Mesh(mergeGeometries(geos), mat));
+  return [...byMat].map(([mat, geos]) => {
+    if (mat instanceof THREE.MeshStandardMaterial && mat.emissive.getHex()) mat.emissiveIntensity = LAMP_GLOW;
+    return new THREE.Mesh(mergeGeometries(geos), mat);
+  });
 }
 
 type Done = (root: THREE.Object3D) => void;

@@ -68,26 +68,42 @@ export function useTheme() {
 }
 
 // Canvas colours for Chart.js — it can't read CSS variables, so resolve them
-// from the active theme here and pass them into chart options.
+// from the active theme here and pass them into chart options. Same values as
+// the design tokens in app/globals.css.
 export interface ChartTheme {
   tick: string; // axis tick labels
   label: string; // bold data labels / strong text
   grid: string; // gridlines
-  gridBorder: string; // heatmap cell borders
+  line: string; // dashed outlines
+  card: string; // gap between stacked segments
+  ok: string;
+  repair: string;
+  ng: string;
+  accent: string;
 }
 
 const DARK: ChartTheme = {
-  tick: '#9ca3b8',
-  label: '#f0f1f5',
-  grid: 'rgba(255,255,255,0.06)',
-  gridBorder: 'rgba(255,255,255,0.08)',
+  tick: '#949cab',
+  label: '#f1f3f6',
+  grid: '#262b35',
+  line: '#434b5a',
+  card: '#171a21',
+  ok: '#2fa37c',
+  repair: '#c98a10',
+  ng: '#e5484d',
+  accent: '#8aa4ff',
 };
 
 const LIGHT: ChartTheme = {
-  tick: '#59616f',
-  label: '#1b1e28',
-  grid: 'rgba(16,24,40,0.08)',
-  gridBorder: 'rgba(16,24,40,0.12)',
+  tick: '#636a77',
+  label: '#16181d',
+  grid: '#e6e8ec',
+  line: '#c9ced7',
+  card: '#ffffff',
+  ok: '#1f9d6b',
+  repair: '#e0a100',
+  ng: '#c9303a',
+  accent: '#3e63dd',
 };
 
 export function useChartTheme(): ChartTheme {

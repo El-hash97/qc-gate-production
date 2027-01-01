@@ -7,8 +7,8 @@
 
 .stage {
   position: relative;
-  /* fills the screen under the 79 px header, 6 px edge all round */
-  height: calc(100dvh - 79px - 12px);
+  /* fills the screen under the 60 px header, 6 px edge all round */
+  height: calc(100dvh - 60px - 12px);
   min-height: 360px;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
@@ -46,7 +46,7 @@
   background: color-mix(in srgb, var(--bg-primary) 45%, transparent);
 }
 
-/* the header wraps onto two rows here */
-@media (max-width: 768px) {
-  .stage { height: calc(100dvh - 140px); }
+/* the header wraps onto two rows (97 px) here */
+@media (max-width: 1000px) {
+  .stage { height: calc(100dvh - 97px - 12px); }
 }

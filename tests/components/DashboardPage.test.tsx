@@ -20,14 +20,15 @@ vi.mock('@/hooks/useProductionState', () => ({
       ],
       savedAt: '',
     },
-    isFetching: false,
+    isLoading: false,
     isError: false,
     updateState: updateStateMock,
   }),
 }));
 vi.mock('react-chartjs-2', () => ({ Doughnut: () => null, Bar: () => null, Chart: () => null }));
 vi.mock('@/hooks/useAutoReset', () => ({ useAutoReset: () => {} }));
-vi.mock('@/hooks/useLivePoll', () => ({ useLivePoll: () => {} }));
+const mockLive = { isError: false, isPaused: false, dataUpdatedAt: 0, refetch: vi.fn() };
+vi.mock('@/hooks/useLivePoll', () => ({ useLivePoll: () => mockLive }));
 vi.mock('@/hooks/useDefectTypes', async () => {
   const { typesFor } = await vi.importActual<typeof import('@/utils/constants')>('@/utils/constants');
   return { useTypesFor: (product: any, kind: any) => typesFor(product, kind, []) };
@@ -60,6 +61,8 @@ vi.mock('@/utils/excelExport', () => ({
 
 import DashboardPage from '@/app/dashboard/page';
 
+const achievement = () => screen.getByText('Total Produksi').parentElement!;
+
 describe('DashboardPage', () => {
   beforeEach(() => {
     mockAuth.authed = false;
@@ -75,20 +78,20 @@ describe('DashboardPage', () => {
   it('defaults to the B/C view and shows its achievement percentage', () => {
     render(<ToastProvider><DashboardPage /></ToastProvider>);
     expect(screen.getByRole('button', { name: 'B/C' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Achievement: 74%')).toBeInTheDocument();
+    expect(achievement()).toHaveTextContent('74%');
   });
 
   it('shows the combined achievement percentage on the "Semua" view', async () => {
     render(<ToastProvider><DashboardPage /></ToastProvider>);
     await userEvent.click(screen.getByRole('button', { name: 'Semua' }));
     // BC total 74 + Camshaft/Crankshaft total 10 = 84 against a target of 100.
-    expect(screen.getByText('Achievement: 84%')).toBeInTheDocument();
+    expect(achievement()).toHaveTextContent('84%');
   });
 
   it('shows the OEE card by default (B/C) and as combined on the mixed "Semua" view without CT caption', async () => {
     render(<ToastProvider><DashboardPage /></ToastProvider>);
     let card = within(screen.getByRole('group', { name: 'Ringkasan OEE' }));
-    expect(card.getByRole('img', { name: /^OEE \d+ persen$/ })).toBeInTheDocument();
+    expect(card.getByText('OEE')).toBeInTheDocument();
     for (const factor of ['AV', 'PE', 'RQ']) {
       expect(card.getByText(factor)).toBeInTheDocument();
     }
@@ -97,7 +100,7 @@ describe('DashboardPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Semua' }));
     card = within(screen.getByRole('group', { name: 'Ringkasan OEE' }));
-    expect(card.getByRole('img', { name: /OEE/ })).toBeInTheDocument();
+    expect(card.getByText('OEE')).toBeInTheDocument();
     expect(card.queryByText(/Gabungan/)).not.toBeInTheDocument();
     expect(card.queryByText(/pcs\/jam/)).not.toBeInTheDocument();
   });
@@ -118,29 +121,16 @@ describe('DashboardPage', () => {
     expect(card.getByText(/216 pcs\/jam/)).toBeInTheDocument();
   });
 
-  it("puts the OEE card in its own fixed grid column, not centered by flex margins", async () => {
-    render(<ToastProvider><DashboardPage /></ToastProvider>);
-    await userEvent.click(screen.getByRole('button', { name: 'B/C' }));
-
-    // .statusBar is a 3-column grid (1fr auto 1fr): the OEE card's column sits
-    // between a dedicated PIC-card column and the connection-status column, so
-    // its position can't be pulled sideways by "Real-time Connected" vs
-    // "Syncing…" vs "Disconnected" changing width, or by PIC being unset —
-    // margin:auto flex-centering (the previous approach) couldn't guarantee
-    // that. This locks in the structure rather than the CSS itself.
-    const oeeSlot = screen.getByRole('group', { name: 'Ringkasan OEE' }).parentElement!;
-    expect(oeeSlot.className).toContain('oeeSlot');
-    const statusBar = oeeSlot.parentElement!;
-    expect(statusBar.className).toContain('statusBar');
-    expect(statusBar.children).toHaveLength(3);
-    expect(statusBar.children[0].className).toContain('statusLeft');
-    expect(statusBar.children[1]).toBe(oeeSlot);
-    expect(statusBar.children[2].className).toContain('statusRight');
-  });
-
   it('shows connection status from the hook', () => {
+    const { unmount } = render(<ToastProvider><DashboardPage /></ToastProvider>);
+    expect(screen.getByRole('status')).toHaveTextContent('Langsung');
+    unmount();
+    // the 15 s poll fails while the last data is still on screen
+    mockLive.isError = true;
     render(<ToastProvider><DashboardPage /></ToastProvider>);
-    expect(screen.getByText('Real-time Connected')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Terputus');
+    expect(achievement()).toHaveTextContent('74%');
+    mockLive.isError = false;
   });
 
   it('Download PDF button fetches the server-rendered file (no print dialog)', async () => {
@@ -192,16 +182,16 @@ describe('DashboardPage', () => {
   it('scopes the numbers to Block Cylinder when B/C is selected', async () => {
     render(<ToastProvider><DashboardPage /></ToastProvider>);
     await userEvent.click(screen.getByRole('button', { name: 'B/C' }));
-    expect(screen.getByText('Achievement: 74%')).toBeInTheDocument();
-    expect(screen.getByText('Gas Hole Cope')).toBeInTheDocument();
+    expect(achievement()).toHaveTextContent('74%');
+    expect(screen.getAllByText('Gas Hole Cope')).not.toHaveLength(0);
     expect(screen.queryByText('Dross')).not.toBeInTheDocument();
   });
 
   it('scopes the numbers to Camshaft (line 3) on its own tab', async () => {
     render(<ToastProvider><DashboardPage /></ToastProvider>);
     await userEvent.click(screen.getByRole('button', { name: 'Camshaft' }));
-    expect(screen.getByText('Achievement: 10%')).toBeInTheDocument();
-    expect(screen.getByText('Dross')).toBeInTheDocument();
+    expect(achievement()).toHaveTextContent('10%');
+    expect(screen.getAllByText('Dross')).not.toHaveLength(0);
     expect(screen.queryByText('Gas Hole Cope')).not.toBeInTheDocument();
   });
 
@@ -210,7 +200,7 @@ describe('DashboardPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Crankshaft' }));
     // the line-3 Dross entry must not show under Crankshaft (line 4)
     expect(screen.queryByText('Dross')).not.toBeInTheDocument();
-    expect(screen.getByText('Achievement: 0%')).toBeInTheDocument();
+    expect(achievement()).toHaveTextContent('0%');
   });
 
   it('shows per-line hourly on the Camshaft tab, read-only while logged out', async () => {
@@ -239,9 +229,9 @@ describe('DashboardPage', () => {
   });
 
   it('hides a panel whose id is in the shared hidden-panels set', () => {
-    mockDashboardSettings.hidden = new Set(['distribution']);
+    mockDashboardSettings.hidden = new Set(['lineStop']);
     render(<ToastProvider><DashboardPage /></ToastProvider>);
-    expect(screen.queryByText('Production Distribution')).not.toBeInTheDocument();
+    expect(screen.queryByText('Line Stop')).not.toBeInTheDocument();
     expect(screen.getByText('Hourly Production')).toBeInTheDocument();
     mockDashboardSettings.hidden = new Set();
   });

@@ -1,18 +1,16 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { ProductionChart } from '@/components/production/ProductionChart';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ParetoChart } from '@/components/production/ParetoChart';
 import { HourlyChart } from '@/components/production/HourlyChart';
 import { HourlyTable } from '@/components/production/HourlyTable';
 import { HourlyOeeChart } from '@/components/production/HourlyOeeChart';
 import { DefectHeatmap } from '@/components/production/DefectHeatmap';
 import { LotDefectChart } from '@/components/production/LotDefectChart';
-import { DefectRepairSummary } from '@/components/production/DefectRepairSummary';
 import { EntryLogList } from '@/components/production/EntryLogList';
 import { LineStopTable } from '@/components/production/LineStopTable';
 import { OeeCard } from '@/components/production/OeeCard';
-import { PicCard } from '@/components/production/PicCard';
+import { EmptyState, Skeleton, type EmptyInfo } from '@/components/production/ChartState';
 import { LineParetoChart } from '@/components/production/LineParetoChart';
 import { RepairSuspectPanel } from '@/components/production/RepairSuspectPanel';
 import { useDefectLines } from '@/hooks/useDefectLines';
@@ -20,7 +18,8 @@ import { paretoByLine } from '@/utils/defectLines';
 import { useTheme } from '@/hooks/useTheme';
 import { useDashboardSettings } from '@/hooks/useDashboardSettings';
 import { useToast } from '@/components/ui/ToastProvider';
-import { findPic } from '@/utils/constants';
+import { findPic, OVER_DIMENSI } from '@/utils/constants';
+import { hhmmNow } from '@/utils/lineStop';
 import { exportShiftToExcel } from '@/utils/excelExport';
 import {
   getOkTotal, getRepairTotal, getNgTotal, getWaitTotal, getGrandTotal, getRates,
@@ -28,9 +27,10 @@ import {
 } from '@/utils/rates';
 import {
   DEFAULT_CYCLE_TIME_SEC, productCycleTime, hourCapacity, windowMinutes, workedMinutesInHour,
-  hourlyOee, avMinutesByHour, peMinutesByHour, lineStopsByHour, shiftOee,
+  hourlyOee, avMinutesByHour, peMinutesByHour, lineStopsByHour, shiftOee, formatCycleTime,
 } from '@/utils/oee';
 import { hoursForShiftTime } from '@/utils/shiftHours';
+import { sortHourKeys } from '@/utils/hourOrder';
 import { overDimensiByDie, overDimensiCombos } from '@/utils/charts';
 import type { OeeBreakdown } from '@/utils/oee';
 import type { EntryLog, HourWindow, ProductionState } from '@/lib/types';
@@ -68,6 +68,42 @@ function bucketByLine(logs: EntryLog[], line: 3 | 4, kind: 'defect' | 'repair'):
   return out;
 }
 
+// Live screen only. 'loading' = first load, 'stale' = connection lost but the
+// last data is still on screen, 'offline' = connection lost with nothing loaded.
+export type ConnectionStatus = 'online' | 'loading' | 'stale' | 'offline';
+
+// One panel: title on the left, legend / total / toggle on the right.
+function Panel({ title, side, className = '', children }: { title: string; side?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <section className={`${styles.panel} ${className}`}>
+      <div className={styles.panelHead}><h2 className={styles.panelTitle}>{title}</h2>{side}</div>
+      {children}
+    </section>
+  );
+}
+
+function Legend({ items }: { items: [label: string, mark: string][] }) {
+  return <ul className={styles.legend}>{items.map(([label, mark]) => <li key={label} data-mark={mark}>{label}</li>)}</ul>;
+}
+
+function DownloadIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 4v11M7 11l5 5 5-5M4 20h16" />
+    </svg>
+  );
+}
+
+// 40 ticks, 2.5% each. The gradient spans the filled ticks only.
+function ProgressTicks({ percent, label }: { percent: number; label: string }) {
+  const filled = percent > 0 ? Math.max(1, Math.round(percent / 2.5)) : 0;
+  return (
+    <div className={styles.ticks} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+      <span style={{ width: `${(filled / 40) * 100}%` }} />
+    </div>
+  );
+}
+
 export interface ProductionDashboardViewProps {
   state: ProductionState;
   view: DashboardView;
@@ -90,11 +126,12 @@ export interface ProductionDashboardViewProps {
   // for a historical record since a photo isn't tied to a saved shift.
   hasPhoto?: (group: PhotoGroup, chartType: PhotoChartType, defectType: string) => boolean;
   onPhotoBarClick?: (chartType: PhotoChartType, defectType: string) => void;
-  // Live connection status for the on-screen status row's right column
-  // (date/operator/shift + this). Omitted for a historical record, which
-  // falls back to a centered 2-column layout — the same one the print
-  // stylesheet already uses to drop this column from the report.
-  connectionStatus?: 'online' | 'syncing' | 'offline';
+  // Omitted for a historical record and the printed report: no status pill,
+  // no retry, no loading skeleton.
+  connectionStatus?: ConnectionStatus;
+  // When the data on screen was last read (ms), for the 'stale' banner.
+  lastUpdated?: number;
+  onRetry?: () => void;
   // 'print' (default): the legacy window.print()-based "Export PDF".
   // 'download' shows "Download PDF" instead, which fetches an
   // already-rendered .pdf file from `downloadPdfUrl`
@@ -108,7 +145,7 @@ export interface ProductionDashboardViewProps {
 
 export function ProductionDashboardView({
   state, view, onViewChange, now,
-  onHourlyWindowChange, onPinHour, onEditLog, hasPhoto, onPhotoBarClick, connectionStatus,
+  onHourlyWindowChange, onPinHour, onEditLog, hasPhoto, onPhotoBarClick, connectionStatus, lastUpdated, onRetry,
   exportMode = 'print', downloadPdfUrl,
 }: ProductionDashboardViewProps) {
   const { theme, setTheme } = useTheme();
@@ -331,53 +368,69 @@ export function ProductionDashboardView({
 
   const handleExport = exportMode === 'download' ? handleDownloadPdf : handlePrintPdf;
 
-  const reportPic = findPic(state.pic);
+  const pic = findPic(state.pic);
   const editableHourly = view !== 'all' && onHourlyWindowChange !== undefined;
 
+  // --- What each panel shows when there is nothing to plot ---
+  const loading = connectionStatus === 'loading';
+  const sourceFailed = fromCasper && !!state.sourceError;
+  // The production numbers aren't known: dashes, never a 0 that reads as real.
+  const unreadable = sourceFailed || connectionStatus === 'offline';
+  const judged = ok + repair + ng;
+  const num = (n: number) => (unreadable ? '—' : n.toLocaleString('id-ID'));
+  const rate = (n: number) => (unreadable || total === 0 ? '—' : `${n}%`);
+  // `before` = nothing produced yet; `none` = produced, and this list is empty.
+  const empty = (before: Omit<EmptyInfo, 'icon'>, none?: EmptyInfo) => (
+    <EmptyState
+      {...(unreadable ? { icon: 'off' as const, title: 'Data tidak terbaca', sub: connectionStatus && 'Mencoba lagi otomatis' }
+        : total > 0 && none ? none
+        : { icon: 'chart' as const, ...before })}
+    />
+  );
+  const clean = (title: string): EmptyInfo => ({ icon: 'check', title, sub: `Dari ${judged.toLocaleString('id-ID')} pcs diperiksa` });
+  const beforeDefect = { title: 'Belum ada produksi', sub: 'Jenis defect muncul setelah input' };
+  const beforeRepair = { title: 'Belum ada produksi', sub: 'Jenis repair muncul setelah input' };
+  // A count without its details is a gap in the record, never a clean shift:
+  // CASPER has no lot, flask or die per entry.
+  const gap = (title: string, sub: string): EmptyInfo => ({ icon: 'chart', title, sub });
+  const cleanEntries = (title: string) => (ng + repair > 0
+    ? gap('Rincian entri tidak tercatat', `${ng + repair} pcs NG / Repair tanpa rincian`) : clean(title));
+  const matrixEmpty = (what: string) => empty({ title: 'Belum ada produksi', sub: 'Muncul setelah input pertama' },
+    entryLogs.length > 0 ? gap(`Nomor ${what} tidak tercatat`, `${entryLogs.length} entri tanpa nomor ${what}`) : cleanEntries('Tidak ada defect'));
+  const overDimensiPcs = (overDimensiKind === 'defect' ? defectData : repairData)[OVER_DIMENSI] ?? 0;
+  const dieRecorded = entryLogs.some((log) => log.kind === 'repair' && log.die);
+
+  const shownOee = unreadable ? {} : oeeByHour;
+  const shiftFactors = unreadable || touchedHours.size === 0 ? null : oeeShift;
+  const runningHour = now ? `${String(now.getHours()).padStart(2, '0')}:00` : undefined;
+  const ongoing = now ? lineStops.filter((s) => !s.end).length : 0;
+  const slotName = view === 'all' ? 'Flask / Cavity' : isShaftLine ? 'Cavity' : 'Flask';
+  const shiftTime = state.shiftTime === 'day' ? 'Siang' : state.shiftTime === 'night' ? 'Malam' : '';
+  const status = connectionStatus && (loading ? 'loading' : connectionStatus !== 'online' ? 'lost' : sourceFailed ? 'partial' : 'live');
+  const heatLegend = <Legend items={[['1', 'heat1'], ['2', 'heat2'], ['3+ pcs', 'heat3']]} />;
+  const photoProps = (chartType: PhotoChartType) => ({
+    hasPhoto: photoGroup && hasPhoto ? (type: string) => hasPhoto(photoGroup, chartType, type) : undefined,
+    onBarClick: photoGroup && onPhotoBarClick ? (type: string) => onPhotoBarClick(chartType, type) : undefined,
+  });
+
   return (
-    <div className={styles.container}>
+    <div className={styles.container} aria-busy={loading}>
       <div className={styles.printHeader} aria-hidden="true">
-        <h1>Laporan Harian Produksi</h1>
-        <div className={styles.printMeta}>
-          <span>Tanggal: {state.date || '—'}</span>
-          <span>Shift: {state.shift}</span>
-          <span>Operator: {state.operator || '—'}</span>
-          {reportPic && <span>PIC: {reportPic.name}</span>}
-          <span>Produk: {REPORT_LABEL[view]}</span>
-          {printedAt && <span>Dicetak: {printedAt}</span>}
+        {pic && <img src={pic.photo} alt="" />}
+        <div>
+          <h1>Laporan Harian Produksi</h1>
+          <div className={styles.printMeta}>
+            <span>Tanggal: {state.date || '—'}</span>
+            <span>Shift: {state.shift}</span>
+            <span>Operator: {state.operator || '—'}</span>
+            {pic && <span>PIC: {pic.name}</span>}
+            <span>Produk: {REPORT_LABEL[view]}</span>
+            {printedAt && <span>Dicetak: {printedAt}</span>}
+          </div>
         </div>
       </div>
 
-      {/* Three fixed grid columns (see .statusBar) so the OEE card's position
-          never depends on the width of the PIC card or the connection text —
-          "Real-time Connected" / "Syncing…" / "Disconnected" all differ in
-          length, and the OEE card must not shift when that text changes. */}
-      <div className={connectionStatus ? styles.statusBar : `${styles.statusBar} ${styles.statusBarNoRight}`}>
-        <div className={styles.statusLeft}>
-          {state.pic && <PicCard pic={state.pic} />}
-        </div>
-        <div className={styles.oeeSlot}>
-          {oeeShift && (
-            <OeeCard
-              oee={oeeShift}
-              cycleTime={cycleTime}
-              captionOverride={view === 'all' ? '' : undefined}
-            />
-          )}
-        </div>
-        {connectionStatus && (
-          <span className={styles.statusRight}>
-            <span>{state.date || '—'}</span>
-            <span>{state.operator || 'Belum ada operator'}</span>
-            <span>{state.shift}</span>
-            <span className={connectionStatus === 'offline' ? styles.statusOffline : styles.statusOnline}>
-              {connectionStatus === 'offline' ? 'Disconnected' : connectionStatus === 'syncing' ? 'Syncing…' : 'Real-time Connected'}
-            </span>
-          </span>
-        )}
-      </div>
-
-      <div className={styles.toggleRow}>
+      <div className={styles.toolbar}>
         <div className={styles.viewToggle} role="group" aria-label="Filter produk">
           {VIEW_OPTIONS.map((option) => (
             <button
@@ -391,116 +444,119 @@ export function ProductionDashboardView({
             </button>
           ))}
         </div>
-        <div className={styles.exportActions}>
-          <button type="button" className={styles.exportBtn} onClick={handleExport} disabled={downloading}>
-            {exportMode === 'download' ? (downloading ? 'Menyiapkan PDF…' : 'Download PDF') : 'Export PDF'}
+        <div className={styles.shift}>
+          {pic && <img className={styles.avatar} src={pic.photo} alt="" />}
+          {pic && <b title="Group Leader">{pic.name}</b>}
+          {[state.operator || (state.date && 'Belum ada operator'), state.date && state.shift, shiftTime, state.date]
+            .filter(Boolean).map((text) => <span key={text}>{text}</span>)}
+        </div>
+        <div className={styles.actions}>
+          {status && (
+            <span className={styles.status} data-status={status} role="status">
+              {{ loading: 'Memuat', lost: 'Terputus', partial: 'Sebagian', live: 'Langsung' }[status]}
+            </span>
+          )}
+          <button
+            type="button" className={styles.exportBtn} onClick={handleExport} disabled={downloading}
+            aria-label={downloading ? undefined : exportMode === 'download' ? 'Download PDF' : 'Export PDF'}
+          >
+            {downloading ? 'Menyiapkan PDF…' : <><DownloadIcon />PDF</>}
           </button>
-          <button type="button" className={styles.exportBtn} onClick={() => exportShiftToExcel(state)}>
-            Download Excel
+          <button type="button" className={styles.exportBtn} onClick={() => exportShiftToExcel(state)} aria-label="Download Excel">
+            <DownloadIcon />Excel
           </button>
         </div>
       </div>
 
-      {fromCasper && state.sourceError && (
-        <div className={styles.sourceError} role="alert">Data CASPER tidak bisa dibaca ({state.sourceError}). Angka produksi sementara kosong.</div>
+      {(connectionStatus === 'stale' || connectionStatus === 'offline') ? (
+        <div className={styles.banner} data-tone="ng" role="alert">
+          <span>
+            {connectionStatus === 'offline' ? 'Koneksi terputus, data belum termuat'
+              : `Koneksi terputus${lastUpdated ? `, menampilkan data ${hhmmNow(new Date(lastUpdated))}` : ''}`}
+          </span>
+          {onRetry && <button type="button" onClick={onRetry}>Muat ulang</button>}
+        </div>
+      ) : sourceFailed && (
+        <div className={styles.banner} data-tone="repair" role="alert">
+          <span>Data CASPER tidak terbaca, angka produksi kosong sementara <small>({state.sourceError})</small></span>
+          {onRetry && <button type="button" onClick={onRetry}>Coba lagi</button>}
+        </div>
       )}
 
-      <div className={`${styles.kpiRow} ${fromCasper ? styles.kpiRow5 : ''}`}>
-        <div className={`${styles.kpiCard} ${styles.kpiTotal}`}>
-          <div className={styles.kpiLabel}>Total Produksi</div>
-          <div className={styles.kpiValue}>{total}</div>
-          <div className={styles.kpiPct}>{achievement}% dari target</div>
-        </div>
-        <div className={`${styles.kpiCard} ${styles.kpiOk}`}>
-          <div className={styles.kpiLabel}>OK</div>
-          <div className={styles.kpiValue}>{ok}</div>
-          <div className={styles.kpiPct}>{rates.okRate}%</div>
-        </div>
-        <div className={`${styles.kpiCard} ${styles.kpiRepair}`}>
-          <div className={styles.kpiLabel}>Repair</div>
-          <div className={styles.kpiValue}>{repair}</div>
-          <div className={styles.kpiPct}>{rates.repairRate}%</div>
-        </div>
-        <div className={`${styles.kpiCard} ${styles.kpiNg}`}>
-          <div className={styles.kpiLabel}>NG</div>
-          <div className={styles.kpiValue}>{ng}</div>
-          <div className={styles.kpiPct}>{rates.ngRate}%</div>
-        </div>
-        {fromCasper && (
-          <div className={`${styles.kpiCard} ${styles.kpiWait}`}>
-            <div className={styles.kpiLabel}>Wait Judgement</div>
-            <div className={styles.kpiValue}>{wait}</div>
-            <div className={styles.kpiPct}>{waitRate}%</div>
+      {loading ? (
+        <div className={styles.kpiRow}>
+          <div className={styles.kpiCard}><div className={styles.kpiLabel}>Total Produksi</div><i className={styles.bone} /><ProgressTicks percent={0} label="Memuat" /></div>
+          <div className={styles.kpiCounts}>
+            {['OK', 'Repair', 'NG'].map((l) => (
+              <div key={l} className={styles.kpiCard}><div className={styles.kpiLabel} data-mark={l.toLowerCase()}>{l}</div><i className={styles.bone} /></div>
+            ))}
           </div>
-        )}
-      </div>
-
-      <div className={styles.progressStrip}>
-        <div style={{ flex: 1 }}>
-          <div className={styles.progressLabel}><span>Progress</span><span>{progress}%</span></div>
-          <div className={styles.progressTrack}><div className={styles.progressFill} style={{ width: `${progress}%` }} /></div>
+          <div className={styles.kpiCard}><div className={styles.kpiLabel}>OEE</div><i className={styles.bone} /></div>
         </div>
-        <div className={styles.achievementBadge}>Achievement: {achievement}%</div>
-      </div>
-
-      {/* Per-product breakdown — always the 3 groups, active view highlighted. */}
-      <section className={`${styles.panel} ${styles.breakdownPanel}`}>
-        <div className={styles.panelTitle}>Rincian per produk</div>
-        <div className={styles.breakdownScroll}>
-          <table className={styles.breakdownTable}>
-            <thead>
-              <tr>
-                <th>Produk</th><th>Total</th><th>OK</th><th>NG</th><th>Repair</th>{fromCasper && <th>Wait</th>}<th>OK Rate</th>
-              </tr>
-            </thead>
-            <tbody>
-              {productBreakdown.map((row) => (
-                <tr key={row.view} className={view === row.view ? styles.breakdownActive : undefined}>
-                  <td>{row.label}</td>
-                  <td>{row.total}</td>
-                  <td>{row.ok}</td>
-                  <td className={styles.breakdownNg}>{row.ng}</td>
-                  <td className={styles.breakdownRepair}>{row.repair}</td>
-                  {fromCasper && <td className={styles.breakdownWait}>{row.wait}</td>}
-                  <td>{row.okRate}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <div className={styles.bento}>
-        {!hidden.has('distribution') && (
-          <section className={`${styles.panel} ${styles.spanDonut} ${styles.hTrend}`}>
-            <div className={styles.panelTitle}>Production Distribution</div>
-            <div className={styles.panelBody}><ProductionChart ok={ok} repair={repair} ng={ng} /></div>
-          </section>
-        )}
-
-        {!hidden.has('hourlyChart') && (
-          <section className={`${styles.panel} ${styles.spanHero} ${styles.hTrend}`}>
-            <div className={styles.panelTitle}>Hourly Production</div>
-            <div className={styles.panelBody}>
-              {/* The Plan line is the formula plan per hour — B/C only (elsewhere
-                  there's no cycle time), so hourlyPlan is undefined and no line shows. */}
-              <HourlyChart hourlyData={hourlyData} hourlyTarget={hourlyPlan} />
+      ) : (
+        <div className={styles.kpiRow}>
+          <div className={styles.kpiCard}>
+            <div className={styles.kpiLabel}>Total Produksi</div>
+            <div className={styles.totalRow}>
+              <span className={styles.total}>{num(total)}</span>
+              <span className={styles.target}>/ {scopedTarget > 0 ? scopedTarget.toLocaleString('id-ID') : '—'} pcs</span>
+              <span className={styles.achievement}>{unreadable || scopedTarget <= 0 ? '—' : `${achievement}%`}</span>
             </div>
-          </section>
-        )}
+            <ProgressTicks percent={unreadable ? 0 : progress} label="Progres terhadap target" />
+          </div>
+          <div className={styles.kpiCounts}>
+            {([['OK', 'ok', ok, rates.okRate], ['Repair', 'repair', repair, rates.repairRate], ['NG', 'ng', ng, rates.ngRate],
+              ...(fromCasper ? [['Wait', 'wait', wait, waitRate]] : [])] as [string, string, number, number][]).map(([label, mark, value, pct]) => (
+              <div key={mark} className={styles.kpiCard}>
+                <div className={styles.kpiLabel} data-mark={mark}>{label}</div>
+                <div className={styles.kpiValue}>{num(value)}</div>
+                <div className={styles.kpiPct}>{rate(pct)}</div>
+              </div>
+            ))}
+          </div>
+          <OeeCard
+            oee={shiftFactors}
+            caption={view === 'all' ? undefined : `CT ${formatCycleTime(cycleTime)} dtk · ${Math.round(hourCapacity(cycleTime))} pcs/jam`}
+          />
+        </div>
+      )}
 
-        {/* Fills the top row's remaining 3 columns; spans the full width in print. */}
+      <div className={styles.row}>
+        {!hidden.has('hourlyChart') && (
+          <Panel
+            title="Hourly Production" className={`${styles.wide} ${styles.hTrend}`}
+            side={<Legend items={[['OK', 'ok'], ['Repair', 'repair'], ['NG', 'ng'], ...(hourlyPlan ? [['Plan', 'plan'] as [string, string]] : [])]} />}
+          >
+            <div className={styles.panelBody}>
+              {loading ? <Skeleton bars /> : (
+                <>
+                  <HourlyChart hourlyData={hourlyData} hourlyTarget={unreadable ? undefined : hourlyPlan} runningHour={runningHour} wait={wait} />
+                  {judged === 0 && empty({ title: 'Belum ada produksi', sub: hourlyPlan && 'Garis putus = rencana per jam' })}
+                </>
+              )}
+            </div>
+          </Panel>
+        )}
         {!hidden.has('lineStop') && (
-          <section className={`${styles.panel} ${styles.spanList} ${styles.hTrend} ${styles.lineStopPanel}`}>
-            <div className={styles.panelTitle}>Line Stop</div>
-            <div className={styles.scrollBody}><LineStopTable stops={lineStops} now={now} /></div>
-          </section>
+          <Panel
+            title="Line Stop" className={`${styles.narrow} ${styles.hTrend} ${styles.lineStop}`}
+            side={ongoing > 0 && <span className={styles.chipNg}>{ongoing} berjalan</span>}
+          >
+            <div className={styles.panelBody}>
+              {loading ? <Skeleton />
+                : connectionStatus === 'offline' ? empty({ title: '' })
+                : <LineStopTable stops={lineStops} now={now} clean={!unreadable && total > 0} />}
+            </div>
+          </Panel>
         )}
+      </div>
 
-        {!hidden.has('hourlyTable') && (
-          <section className={`${styles.panel} ${styles.spanFull} ${styles.hPareto}`}>
-            <div className={styles.panelTitle}>Hourly (Tabel)</div>
-            <div className={styles.scrollBody}>
+      {!hidden.has('hourlyTable') && (
+        <Panel title="Hourly (Tabel)">
+          <div className={styles.scrollX}>
+            {loading ? <Skeleton /> : Object.keys(hourlyData).length === 0 ? (
+              <div className={styles.emptySlot}>{empty({ title: 'Belum ada produksi', sub: 'Jam muncul setelah input pertama' })}</div>
+            ) : (
               <HourlyTable
                 hourlyData={hourlyData}
                 hourlyWindow={hourlyWindow}
@@ -510,132 +566,172 @@ export function ProductionDashboardView({
                 onWindowChange={onHourlyWindowChange}
                 pinnedHour={state.pinnedHour}
                 onPinHour={editableHourly ? onPinHour : undefined}
-                oee={oeeByHour}
+                oee={shownOee}
+                runningHour={runningHour}
               />
+            )}
+          </div>
+        </Panel>
+      )}
+
+      <div className={styles.row}>
+        {!hidden.has('oeeChart') && (
+          <Panel title="OEE per Jam" className={`${styles.wide} ${styles.hOee}`}>
+            <div className={styles.panelBody}>
+              {loading ? <Skeleton /> : (
+                <>
+                  <HourlyOeeChart oee={shownOee} hours={sortHourKeys(Object.keys(hourlyData))} shift={shiftFactors} />
+                  {shiftFactors === null && empty({ title: 'Belum ada OEE', sub: 'Dihitung setelah jam pertama' })}
+                </>
+              )}
             </div>
-          </section>
+          </Panel>
         )}
+        {/* Always the 3 groups, whichever one is being viewed. */}
+        <Panel title="Rincian per Produk" className={styles.narrow}>
+          {loading ? <Skeleton /> : (
+            <table className={styles.breakdown}>
+              <thead>
+                <tr>
+                  <td /><th>Total</th><th>OK</th><th>NG</th><th>Repair</th>{fromCasper && <th>Wait</th>}<th>OK rate</th>
+                </tr>
+              </thead>
+              {productBreakdown.map((row) => {
+                const parts = ([['ok', row.ok], ['repair', row.repair], ['ng', row.ng], ['wait', row.wait]] as const).filter(([, n]) => n > 0);
+                return (
+                  <tbody key={row.view} className={row.total === 0 ? styles.breakdownZero : undefined} aria-current={view === row.view || undefined}>
+                    <tr>
+                      <th scope="row">{row.label}</th>
+                      <td>{num(row.total)}</td><td>{num(row.ok)}</td><td>{num(row.ng)}</td><td>{num(row.repair)}</td>
+                      {fromCasper && <td>{num(row.wait)}</td>}
+                      <td>{unreadable ? '—' : row.okRate}</td>
+                    </tr>
+                    <tr aria-hidden="true">
+                      <td colSpan={7}>
+                        <div className={parts.length ? styles.split : styles.splitEmpty}>
+                          {parts.map(([mark, n]) => <i key={mark} data-mark={mark} style={{ flexGrow: n }} />)}
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                );
+              })}
+            </table>
+          )}
+        </Panel>
+      </div>
 
-        {oeeByHour && !hidden.has('oeeChart') && (
-          <section className={`${styles.panel} ${styles.spanFull} ${styles.hPareto}`}>
-            <div className={styles.panelTitle}>OEE per Jam</div>
-            <div className={styles.panelBody}><HourlyOeeChart oee={oeeByHour} /></div>
-          </section>
-        )}
-
+      <div className={styles.row}>
         {!hidden.has('paretoNg') && (
-          <section className={`${styles.panel} ${styles.spanHalf} ${styles.hPareto}`}>
-            <div className={styles.panelTitle}>Pareto Defect (NG)</div>
-            <div className={styles.panelBody}>
-              <ParetoChart
-                data={defectData}
-                hasPhoto={photoGroup && hasPhoto ? (defectType) => hasPhoto(photoGroup, 'ng', defectType) : undefined}
-                onBarClick={photoGroup && onPhotoBarClick ? (defectType) => onPhotoBarClick('ng', defectType) : undefined}
-              />
+          <Panel title="Pareto Defect (NG)" className={`${styles.narrow} ${styles.hPareto}`} side={total > 0 && !unreadable && <span className={styles.sideNote}>{num(ng)} pcs</span>}>
+            <div className={styles.scrollBody}>
+              {loading ? <Skeleton /> : (
+                <ParetoChart
+                  data={defectData} mappings={defectLineMappings} product={defectProduct} {...photoProps('ng')}
+                  empty={empty(beforeDefect, ng > 0 ? gap('Jenis defect tidak tercatat', `${ng} pcs NG tanpa jenis`) : clean('Tidak ada NG'))}
+                />
+              )}
             </div>
-          </section>
+          </Panel>
         )}
-
         {!hidden.has('paretoRepair') && (
-          <section className={`${styles.panel} ${styles.spanHalf} ${styles.hPareto}`}>
-            <div className={styles.panelTitle}>Pareto Repair</div>
-            <div className={styles.panelBody}>
-              <ParetoChart
-                data={repairData}
-                hasPhoto={photoGroup && hasPhoto ? (defectType) => hasPhoto(photoGroup, 'repair', defectType) : undefined}
-                onBarClick={photoGroup && onPhotoBarClick ? (defectType) => onPhotoBarClick('repair', defectType) : undefined}
-              />
+          <Panel title="Pareto Repair" className={`${styles.narrow} ${styles.hPareto}`} side={total > 0 && !unreadable && <span className={styles.sideNote}>{num(repair)} pcs</span>}>
+            <div className={styles.scrollBody}>
+              {loading ? <Skeleton /> : (
+                <ParetoChart
+                  tone="repair" data={repairData} mappings={defectLineMappings} product={defectProduct} {...photoProps('repair')}
+                  empty={empty(beforeRepair, repair > 0 ? gap('Jenis repair tidak tercatat', `${repair} pcs repair tanpa jenis`) : clean('Tidak ada repair'))}
+                />
+              )}
             </div>
-          </section>
+          </Panel>
         )}
-
         {!hidden.has('lineDefect') && (
-          <section className={`${styles.panel} ${styles.spanHalf} ${styles.hPareto}`}>
-            <div className={styles.panelTitle}>Pareto Defect per Line</div>
-            <div className={styles.panelBody}>
-              <LineParetoChart bars={paretoByLine(defectData, defectLineMappings, defectProduct)} />
-            </div>
-          </section>
-        )}
-
-        {!hidden.has('defectDetails') && (
-          <section className={`${styles.panel} ${styles.spanList} ${styles.hDetail}`}>
+          <Panel title="Pareto Defect per Line" className={`${styles.narrow} ${styles.hPareto}`}>
             <div className={styles.scrollBody}>
-              <DefectRepairSummary title="Defect Details" data={defectData} mappings={defectLineMappings} product={defectProduct} />
+              {loading ? <Skeleton />
+                : ng === 0 ? empty(beforeDefect, clean('Tidak ada NG'))
+                : <LineParetoChart bars={paretoByLine(defectData, defectLineMappings, defectProduct)} />}
             </div>
-          </section>
+          </Panel>
         )}
+      </div>
 
-        {!hidden.has('repairDetails') && (
-          <section className={`${styles.panel} ${styles.spanList} ${styles.hDetail}`}>
-            <div className={styles.scrollBody}>
-              <DefectRepairSummary title="Repair Details" data={repairData} mappings={defectLineMappings} product={defectProduct} />
-            </div>
-          </section>
-        )}
-
+      <div className={styles.row}>
         {!hidden.has('heatmap') && (
-          <section className={`${styles.panel} ${styles.spanHalf} ${styles.hDetail}`}>
-            <div className={styles.panelTitle}>
-              {view === 'all' ? 'Flask / Cavity × Defect' : isShaftLine ? 'Cavity × Defect' : 'Flask × Defect'}
-            </div>
-            <div className={styles.panelBody}>
-              <DefectHeatmap
-                logs={entryLogs}
-                variant={view === 'all' ? 'both' : isShaftLine ? 'cavity' : 'flask'}
-              />
-            </div>
-          </section>
-        )}
-
-        {!hidden.has('lotDefect') && (
-          <section className={`${styles.panel} ${styles.spanHalf} ${styles.hLog}`}>
-            <div className={styles.panelTitle}>Lot × Defect</div>
-            <div className={styles.panelBody}><LotDefectChart logs={entryLogs} /></div>
-          </section>
-        )}
-
-        {!hidden.has('repairSuspect') && (
-          <section className={`${styles.panel} ${styles.spanFull} ${styles.hSuspect}`}>
-            <RepairSuspectPanel logs={entryLogs} mappings={defectLineMappings} product={defectProduct} />
-          </section>
-        )}
-
-        {/* Last row: the log, sharing it with the Over Dimensi Pareto in the BC
-            and All views (Over Dimensi is BC-only, so shaft views keep the log full). */}
-        {!hidden.has('entryLog') && (
-          <section className={`${styles.panel} ${showOverDimensi ? styles.spanHalf : styles.spanFull} ${styles.hLog}`}>
+          <Panel title={`${slotName} × Defect`} className={`${styles.narrow} ${styles.hMatrix}`} side={heatLegend}>
             <div className={styles.scrollBody}>
-              <EntryLogList title={isShaftLine ? 'Lot / Cavity Log' : 'Lot / Flask Log'} logs={entryLogs} onEdit={onEditLog} />
+              {loading ? <Skeleton /> : (
+                <DefectHeatmap
+                  logs={entryLogs}
+                  variant={view === 'all' ? 'both' : isShaftLine ? 'cavity' : 'flask'}
+                  empty={matrixEmpty(slotName.toLowerCase())}
+                />
+              )}
             </div>
-          </section>
+          </Panel>
         )}
+        {!hidden.has('lotDefect') && (
+          <Panel title="Lot × Defect" className={`${styles.narrow} ${styles.hMatrix}`} side={heatLegend}>
+            <div className={styles.scrollBody}>
+              {loading ? <Skeleton /> : <LotDefectChart logs={entryLogs} empty={matrixEmpty('lot')} />}
+            </div>
+          </Panel>
+        )}
+      </div>
 
+      {!hidden.has('repairSuspect') && (
+        <Panel title="Suspect Repair Berulang">
+          {loading ? <Skeleton /> : (
+            <RepairSuspectPanel
+              logs={entryLogs} mappings={defectLineMappings} product={defectProduct}
+              empty={empty({ title: 'Belum ada produksi' }, repair > 0 && !dieRecorded
+                ? gap('Belum bisa dideteksi', 'Repair tercatat tanpa No. Die')
+                : { icon: 'check', title: 'Belum ada repair berulang di shift ini' })}
+            />
+          )}
+        </Panel>
+      )}
+
+      {/* Over Dimensi is BC-only, so on the shaft views the log takes the full row. */}
+      <div className={styles.row}>
+        {!hidden.has('entryLog') && (
+          <Panel
+            title={isShaftLine ? 'Lot / Cavity Log' : 'Lot / Flask Log'} className={`${styles.wide} ${styles.hLog}`}
+            side={entryLogs.length > 0 && <span className={styles.sideNote}>{entryLogs.length} entri</span>}
+          >
+            <div className={styles.scrollBody}>
+              {loading ? <Skeleton />
+                : entryLogs.length === 0 ? empty({ title: 'Belum ada entri', sub: 'Muncul setelah input NG atau Repair' }, cleanEntries('Tidak ada NG atau repair'))
+                : <EntryLogList logs={entryLogs} onEdit={onEditLog} />}
+            </div>
+          </Panel>
+        )}
         {showOverDimensi && (
-          <section className={`${styles.panel} ${hidden.has('entryLog') ? styles.spanFull : styles.spanHalf} ${styles.hLog}`}>
-            <div className={`${styles.panelTitle} ${styles.panelTitleRow}`}>
-              <span>Pareto Over Dimensi per Die</span>
+          <Panel
+            title="Pareto Over Dimensi per Die" className={`${styles.narrow} ${styles.hLog}`}
+            side={(
               <div className={styles.miniToggle} role="group" aria-label="Over Dimensi NG atau Repair">
                 {(['defect', 'repair'] as const).map((kind) => (
-                  <button
-                    key={kind}
-                    type="button"
-                    className={overDimensiKind === kind ? styles.miniToggleActive : styles.miniToggleButton}
-                    aria-pressed={overDimensiKind === kind}
-                    onClick={() => setOverDimensiKind(kind)}
-                  >
+                  <button key={kind} type="button" aria-pressed={overDimensiKind === kind} onClick={() => setOverDimensiKind(kind)}>
                     {kind === 'defect' ? 'NG' : 'Repair'}
                   </button>
                 ))}
               </div>
+            )}
+          >
+            <div className={styles.scrollBody}>
+              {loading ? <Skeleton /> : (
+                <ParetoChart
+                  tone={overDimensiKind === 'defect' ? 'ng' : 'repair'}
+                  data={overDimensiByDie(entryLogs, overDimensiKind)}
+                  detail={(die) => overDimensiCombos(entryLogs, overDimensiKind)[die] ?? []}
+                  empty={empty(beforeDefect, overDimensiPcs > 0
+                    ? gap('No. Die tidak tercatat', `${overDimensiPcs} pcs Over Dimensi tanpa die`) : clean('Tidak ada Over Dimensi'))}
+                />
+              )}
             </div>
-            <div className={styles.panelBody}>
-              <ParetoChart
-                data={overDimensiByDie(entryLogs, overDimensiKind)}
-                tooltipDetail={(die) => overDimensiCombos(entryLogs, overDimensiKind)[die] ?? []}
-              />
-            </div>
-          </section>
+          </Panel>
         )}
       </div>
     </div>

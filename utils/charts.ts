@@ -4,19 +4,6 @@ import { toPercent } from '@/utils/oee';
 import { sortHourKeys } from '@/utils/hourOrder';
 import { mergeTypeVariants } from '@/utils/typeName';
 
-// Minimum category slots a bar chart / heatmap axis is laid out over. With only
-// 1-2 real categories the chart would otherwise draw a couple of oversized bars;
-// padding to this many blank slots keeps them a sensible width.
-export const MIN_CHART_SLOTS = 4;
-
-// Pad a category-label list up to `min` with blank placeholders. Each filler is a
-// distinct run of spaces so Chart.js keeps them as separate categories.
-export function padLabels(labels: string[], min = MIN_CHART_SLOTS): string[] {
-  const out = [...labels];
-  while (out.length < min) out.push(' '.repeat(out.length + 1));
-  return out;
-}
-
 // --- Hourly combo chart: per-hour OK/Repair/NG bars + a cumulative total line ---
 
 export interface HourlySeries {

@@ -20,7 +20,8 @@ export function shouldSkipLive(mutating: number, dataUpdatedAt: number, requeste
 
 export function useLivePoll(page: 'overview' | 'dashboard') {
   const queryClient = useQueryClient();
-  useQuery({
+  // Returned so the Dashboard can say when the connection is lost and how old its data is.
+  return useQuery({
     queryKey: ['live', page],
     queryFn: async () => {
       const requestedAt = Date.now();

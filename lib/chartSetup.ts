@@ -1,6 +1,5 @@
 import {
   Chart as ChartJS,
-  ArcElement,
   BarElement,
   BarController,
   LineElement,
@@ -9,13 +8,10 @@ import {
   CategoryScale,
   LinearScale,
   Tooltip,
-  Legend,
 } from 'chart.js';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
-import { MatrixController, MatrixElement } from 'chartjs-chart-matrix';
 
 ChartJS.register(
-  ArcElement,
   BarElement,
   BarController,
   LineElement,
@@ -24,13 +20,23 @@ ChartJS.register(
   CategoryScale,
   LinearScale,
   Tooltip,
-  Legend,
   ChartDataLabels,
-  MatrixController,
-  MatrixElement,
 );
-ChartJS.defaults.color = '#9ca3b8';
-ChartJS.defaults.font.family = "'Inter', sans-serif";
+ChartJS.defaults.font.size = 11;
+
+// Dark tooltip in both themes, so it stands off the card.
+Object.assign(ChartJS.defaults.plugins.tooltip, {
+  backgroundColor: '#16181d',
+  titleColor: '#ffffff',
+  bodyColor: '#d5d9e0',
+  footerColor: '#ffffff',
+  borderColor: '#434b5a',
+  borderWidth: 1,
+  padding: 12,
+  cornerRadius: 8,
+  boxPadding: 6,
+  usePointStyle: true,
+});
 
 // Chart.js canvases keep their on-screen pixel size when the page switches to
 // the print stylesheet, so they overflow the (narrower) print columns. Resize
@@ -38,6 +44,8 @@ ChartJS.defaults.font.family = "'Inter', sans-serif";
 // again afterwards to restore the screen size. (Chart.js v3+ dropped the
 // built-in handling — this is the documented replacement.)
 if (typeof window !== 'undefined') {
+  // next/font loads Inter under a generated family name; take it from the page.
+  ChartJS.defaults.font.family = getComputedStyle(document.body).fontFamily || 'sans-serif';
   const resizeAllCharts = () => {
     for (const id in ChartJS.instances) ChartJS.instances[id].resize();
   };

@@ -1,0 +1,53 @@
+.root {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
+  gap: 32px;
+  height: 100%;
+}
+
+.main { position: relative; min-width: 0; min-height: 0; }
+
+.factors { display: flex; flex-direction: column; }
+
+.spark {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.spark:last-child { border-bottom: 0; }
+.spark b {
+  font-size: 14px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.plot { position: relative; height: 36px; }
+.plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.plot polyline {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.plot i {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px;
+  border: 1px solid var(--card);
+  border-radius: 99px;
+  background: var(--repair);
+}
+
+@media (max-width: 640px) {
+  .root { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 8px; }
+  .spark { padding: 6px 0; }
+}

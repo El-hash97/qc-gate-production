@@ -1,135 +1,68 @@
 .root {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  height: 100%;
-  min-height: 0;
+  gap: 14px;
 }
 
-.head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
+.empty { position: relative; min-height: 110px; }
 
-.title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-}
-
-.sub {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.kpis {
-  display: flex;
-  gap: 8px;
-}
-
-.kpi {
-  display: flex;
-  flex-direction: column;
-  min-width: 112px;
-  padding: 8px 12px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-}
-
-.kpi b {
-  font-size: 22px;
-  line-height: 1.1;
-  color: var(--accent-orange);
-  font-variant-numeric: tabular-nums;
-}
-
-.kpi span {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-/* chart beside the runs table, both filling the rest of the tile */
 .body {
-  flex: 1;
-  min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 16px;
+  grid-template-columns: auto minmax(0, 2fr) minmax(0, 5fr);
+  align-items: start;
+  gap: 16px 36px;
 }
 
-.chart {
-  position: relative;
-  min-height: 0;
+.kpis { display: flex; gap: 28px; }
+.kpis b {
+  display: block;
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
 }
+.kpis span { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-3); }
 
-.tableWrap {
-  min-height: 0;
-  overflow: auto;
-}
+.tableWrap { max-height: 260px; overflow: auto; }
 
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
+  color: var(--ink);
 }
-
 .table th {
   position: sticky;
   top: 0;
-  background: var(--bg-card);
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border-color);
-  font-size: 10px;
-  font-weight: 600;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+  font-size: 12px;
+  font-weight: 500;
   text-align: left;
-  text-transform: uppercase;
-  color: var(--text-muted);
   white-space: nowrap;
+  color: var(--ink-3);
 }
-
-.table td {
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border-color);
-  white-space: nowrap;
-}
-
+.table td { padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.table tr:last-child td { border-bottom: 0; }
 .table .num { text-align: right; }
 .table th:nth-child(n + 4) { text-align: right; }
+.line { font-weight: 600; }
 
-.line {
-  font-weight: 600;
-  color: var(--accent-orange);
-}
+.rules { font-size: 12px; line-height: 18px; color: var(--ink-3); }
+.rules summary { width: fit-content; cursor: pointer; color: var(--ink-2); }
 
-.empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.rules {
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--text-muted);
-}
-
-.rules summary {
-  cursor: pointer;
-  color: var(--text-secondary);
-}
-
-/* narrow: chart above the table, and the tile grows to fit both */
 @media (max-width: 1100px) {
-  .body { grid-template-columns: 1fr; }
-  .chart { height: 220px; }
-  .tableWrap { overflow-x: auto; overflow-y: visible; }
+  .body { grid-template-columns: minmax(0, 1fr); }
+}
+@media print {
+  .tableWrap { max-height: none; overflow: visible; }
+  .table { font-size: 9px; }
+  .table th { font-size: 8px; }
+  .table th, .table td { padding: 3px 4px; white-space: normal; }
+  .rules { display: none; }
 }

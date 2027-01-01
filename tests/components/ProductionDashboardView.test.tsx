@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 
 vi.mock('react-chartjs-2', () => ({ Doughnut: () => null, Bar: () => null, Chart: () => null }));
@@ -159,26 +159,6 @@ describe('ProductionDashboardView export button', () => {
 });
 
 describe('ProductionDashboardView hourly table', () => {
-  it('gives the Hourly (Tabel) panel the full-width class', () => {
-    render(
-      <ToastProvider>
-        <ProductionDashboardView state={state} view="bc" onViewChange={() => {}} now={null} />
-      </ToastProvider>,
-    );
-    const panel = screen.getByText('Hourly (Tabel)').closest('section')!;
-    expect(panel.className).toMatch(/spanFull/);
-  });
-
-  it('gives the OEE per Jam panel the full-width class too', () => {
-    render(
-      <ToastProvider>
-        <ProductionDashboardView state={state} view="bc" onViewChange={() => {}} now={null} />
-      </ToastProvider>,
-    );
-    const panel = screen.getByText('OEE per Jam').closest('section')!;
-    expect(panel.className).toMatch(/spanFull/);
-  });
-
   it('forwards a pin-toggle click to onPinHour', () => {
     const withHour: ProductionState = {
       ...state,
@@ -222,10 +202,10 @@ describe('ProductionDashboardView Over Dimensi Pareto', () => {
     );
   }
 
-  it('halves the Lot / Flask Log and puts the Over Dimensi Pareto beside it in the BC view', () => {
+  it('sits beside the Lot / Flask Log in the BC view', () => {
     renderView('bc');
-    expect(screen.getByText('Lot / Flask Log').closest('section')!.className).toMatch(/spanHalf/);
-    expect(screen.getByText('Pareto Over Dimensi per Die').closest('section')!.className).toMatch(/spanHalf/);
+    const log = screen.getByText('Lot / Flask Log').closest('section')!;
+    expect(log.nextElementSibling).toBe(screen.getByText('Pareto Over Dimensi per Die').closest('section'));
   });
 
   it('shows the box in the All view too', () => {
@@ -235,7 +215,7 @@ describe('ProductionDashboardView Over Dimensi Pareto', () => {
 
   it('keeps the shaft log full width with no Over Dimensi box', () => {
     renderView('camshaft');
-    expect(screen.getByText('Lot / Cavity Log').closest('section')!.className).toMatch(/spanFull/);
+    expect(screen.getByText('Lot / Cavity Log').closest('section')!.parentElement!.children).toHaveLength(1);
     expect(screen.queryByText('Pareto Over Dimensi per Die')).not.toBeInTheDocument();
   });
 
@@ -247,5 +227,97 @@ describe('ProductionDashboardView Over Dimensi Pareto', () => {
     fireEvent.click(repair);
     expect(repair).toHaveAttribute('aria-pressed', 'true');
     expect(ng).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+describe('ProductionDashboardView states', () => {
+  const now = new Date('2026-08-05T09:30:00');
+  const blank: ProductionState = { ...state, ok1: 0, repair1: 0, ng1: 0, ok2: 0, repair2: 0 };
+  function renderState(s: ProductionState, props: Partial<Parameters<typeof ProductionDashboardView>[0]> = {}) {
+    return render(
+      <ToastProvider>
+        <ProductionDashboardView state={s} view="bc" onViewChange={() => {}} now={now} connectionStatus="online" {...props} />
+      </ToastProvider>,
+    );
+  }
+  const totalCard = () => screen.getByText('Total Produksi').parentElement!;
+  const panel = (title: string) => within(screen.getByText(title).closest('section')!);
+
+  it('loading: shapes only, no number that could be read as data', () => {
+    renderState(blank, { connectionStatus: 'loading' });
+    expect(screen.getByRole('status')).toHaveTextContent('Memuat');
+    expect(totalCard().textContent).toBe('Total Produksi');
+    expect(screen.queryByText(/Belum ada/)).not.toBeInTheDocument();
+  });
+
+  it('no data yet: zero pcs, dashes for the rates, and each panel says what comes', () => {
+    renderState(blank);
+    expect(totalCard()).toHaveTextContent('0/ 100 pcs0%');
+    expect(within(screen.getByRole('group', { name: 'Ringkasan OEE' })).getAllByText('—')).toHaveLength(4);
+    expect(panel('Hourly Production').getByText('Belum ada produksi')).toBeInTheDocument();
+    expect(panel('OEE per Jam').getByText('Belum ada OEE')).toBeInTheDocument();
+    expect(panel('Line Stop').getByText('Belum ada line stop')).toBeInTheDocument();
+    expect(screen.queryByText(/Tidak ada/)).not.toBeInTheDocument();
+  });
+
+  it('a clean shift is good news, not "no data"', () => {
+    renderState({ ...blank, ok1: 40 });
+    expect(panel('Pareto Defect (NG)').getByText('Tidak ada NG')).toBeInTheDocument();
+    expect(panel('Pareto Defect (NG)').getByText('Dari 40 pcs diperiksa')).toBeInTheDocument();
+    expect(panel('Line Stop').getByText('Tidak ada line stop')).toBeInTheDocument();
+  });
+
+  it('never calls the shift clean while NG pcs exist without a type', () => {
+    renderState({ ...blank, ok1: 40, ng1: 2 });
+    expect(panel('Pareto Defect (NG)').getByText('Jenis defect tidak tercatat')).toBeInTheDocument();
+    expect(screen.queryByText('Tidak ada NG')).not.toBeInTheDocument();
+  });
+
+  it('NG and repair without any entry detail are reported as a gap, not as clean', () => {
+    renderState({ ...blank, ok1: 40, ng1: 1, repair1: 2, defectData: { 'Over Dimensi': 1 } });
+    for (const title of ['Flask × Defect', 'Lot × Defect', 'Lot / Flask Log']) {
+      expect(panel(title).getByText('Rincian entri tidak tercatat')).toBeInTheDocument();
+    }
+    expect(panel('Suspect Repair Berulang').getByText('Belum bisa dideteksi')).toBeInTheDocument();
+    expect(panel('Pareto Over Dimensi per Die').getByText('No. Die tidak tercatat')).toBeInTheDocument();
+  });
+
+  it('entries without a flask or lot number are reported as such, not as clean', () => {
+    renderState({ ...blank, ok1: 40, ng1: 1, entryLogs: [{ kind: 'defect', group: 'bc', line: 1, type: 'Crack', qty: 1, lot: '', flask: '' }] });
+    expect(panel('Flask × Defect').getByText('Nomor flask tidak tercatat')).toBeInTheDocument();
+    expect(panel('Lot × Defect').getByText('Nomor lot tidak tercatat')).toBeInTheDocument();
+  });
+
+  it('connection lost: keeps the last data, says how old it is, offers a reload', () => {
+    const onRetry = vi.fn();
+    renderState(state, { connectionStatus: 'stale', lastUpdated: new Date('2026-08-05T09:12:00').getTime(), onRetry });
+    expect(screen.getByRole('alert')).toHaveTextContent('Koneksi terputus, menampilkan data 09:12');
+    expect(screen.getByRole('status')).toHaveTextContent('Terputus');
+    expect(totalCard()).toHaveTextContent('74');
+    fireEvent.click(screen.getByRole('button', { name: 'Muat ulang' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('connection lost before anything loaded: dashes, never a zero', () => {
+    renderState(blank, { connectionStatus: 'offline' });
+    expect(totalCard()).toHaveTextContent('Total Produksi—');
+    expect(screen.queryByText(/Belum ada|Tidak ada/)).not.toBeInTheDocument();
+  });
+
+  it('CASPER unreadable: production is a dash, line stops stay', () => {
+    renderState({
+      ...blank, source: 'casper', sourceError: 'timeout',
+      lineStops: [{ start: '08:00', end: '08:10', problem: 'Ganti tooling', category: 'AV' }],
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Data CASPER tidak terbaca');
+    expect(screen.getByRole('status')).toHaveTextContent('Sebagian');
+    expect(totalCard()).toHaveTextContent('Total Produksi—');
+    expect(panel('Line Stop').getByText('Ganti tooling')).toBeInTheDocument();
+  });
+
+  it('a saved record has no connection pill and no retry', () => {
+    renderState(state, { connectionStatus: undefined, now: null });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

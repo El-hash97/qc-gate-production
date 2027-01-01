@@ -64,4 +64,6 @@
 
 @media print {
   .empty { position: static; padding: 12px 0; }
+  /* Charts keep their height on paper, so their message stays on top of them. */
+  .empty:not(:first-child) { position: absolute; padding: 0; }
 }

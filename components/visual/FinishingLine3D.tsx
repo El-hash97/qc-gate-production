@@ -470,6 +470,7 @@ export default function FinishingLine3D({
       room.wall.color.set(WALL[t]);
       room.plinth.color.set(PLINTH[t]);
       boardTheme = t;
+      post.setTheme(t);
     };
 
     const resize = () => {

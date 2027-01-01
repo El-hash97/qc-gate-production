@@ -46,6 +46,11 @@ describe('HourlyChart', () => {
     expect(byLabel.Plan).toEqual([40, 45, null, null]);
   });
 
+  it('before production: hours already past keep their plan outline', () => {
+    const { outline } = chart(<HourlyChart hourlyData={{ '09:00': none, '10:00': none }} hourlyTarget={target} runningHour="10:00" />);
+    expect(outline).toEqual([40, 45]);
+  });
+
   it('before production: plan outlines only, no running total', () => {
     const { byLabel, outline, ticks } = chart(<HourlyChart hourlyData={{ '09:00': none, '10:00': none }} hourlyTarget={target} />);
     expect(byLabel.Plan).toBeUndefined();

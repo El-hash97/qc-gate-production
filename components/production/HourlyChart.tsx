@@ -55,7 +55,7 @@ export function HourlyChart({ hourlyData, hourlyTarget = {}, runningHour, wait =
   // Hours after the last one with pieces (and after the clock) are still to run.
   const lastMade = made.map((n) => n > 0).lastIndexOf(true);
   const last = Math.max(lastMade, running);
-  const outline = plan.map((p, i) => (i > last || i === running ? p : 0));
+  const outline = plan.map((p, i) => (i > last || i === running || lastMade < 0 ? p : 0));
   const planMark = plan.map((p, i) => (p && i <= last && lastMade >= 0 ? p : null));
 
   const tick = (i: number): string | string[] => {

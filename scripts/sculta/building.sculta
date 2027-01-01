@@ -1,0 +1,79 @@
+# Fittings of the hall itself: columns, windows, pipes, cable tray, doors, fire
+# points, gate bollards and floor markings. Sculta (x, y, z) = web scene (x, -z, y).
+# Inner wall faces: x -18.85 and 20.85, scene z -5.85 and 43.85, walls 6 m high.
+# Truck gate: west wall, scene z 32.65..37.05. Nothing here stands on the floor
+# except against a wall or beside the gate, so the vehicle routes stay free.
+
+def steel(m=0) = m | mat("bd_steel",color=(0.33,0.38,0.46),roughness=0.55)
+def galv(m=0) = m | mat("bd_galv",color=(0.62,0.65,0.68),metallic=0.55,roughness=0.45)
+def dark(m=0) = m | mat("bd_dark",color=(0.12,0.13,0.15),roughness=0.7)
+def red(m=0) = m | mat("bd_red",color=(0.72,0.07,0.06),roughness=0.4)
+def blue(m=0) = m | mat("bd_blue",color=(0.1,0.3,0.6),roughness=0.45)
+def yellow(m=0) = m | mat("bd_yellow",color=(0.95,0.68,0.04),roughness=0.5)
+def white(m=0) = m | mat("bd_white",color=(0.9,0.91,0.92),roughness=0.5)
+def glass(m=0) = m | mat("bd_glass",color=(0.5,0.62,0.72),roughness=0.2)
+
+# modelled standing in front of a wall whose face is y = 0, looking at -y
+def column(h=6) = steel(box(0.3,0.02,h,at=(0,-0.02,h/2)) | add(box(0.3,0.02,h,at=(0,-0.29,h/2))) | add(box(0.02,0.27,h,at=(0,-0.155,h/2)))
+  | add(box(0.46,0.42,0.03,at=(0,-0.2,0.015))) | add(box(0.28,0.25,0.015,at=[(0,-0.155,1.2),(0,-0.155,3.1),(0,-0.155,5.2)])))
+  | add(yellow(box(0.31,0.012,0.16,at=[(0,-0.305,0.4),(0,-0.305,0.72),(0,-0.305,1.04)])))
+  | add(dark(box(0.31,0.012,0.16,at=[(0,-0.305,0.56),(0,-0.305,0.88)])))
+def window(w=3.6,h=1.0) = steel(box(w,0.1,h,at=(0,-0.03,h/2)) | cut(box(w-0.12,0.4,h-0.12,at=(0,0,h/2)))
+  | add(box(0.05,0.08,h-0.1),at=[(-w/4,-0.03,h/2),(0,-0.03,h/2),(w/4,-0.03,h/2)]))
+  | add(glass(box(w-0.12,0.02,h-0.12,at=(0,-0.012,h/2))))
+def extinguisher(s=1) = red(cyl(0.075,0.46,segs=20,at=(0,-0.12,0.95)) | add(cone(0.075,0.03,0.07,segs=20,at=(0,-0.12,1.215))))
+  | add(dark(box(0.05,0.1,0.05,at=(0,-0.13,1.28)) | add(tube([(0.02,-0.15,1.28),(0.11,-0.15,1.2),(0.1,-0.14,0.85)],r=0.012))))
+  | add(red(box(0.34,0.012,0.34,at=(0,-0.008,1.85)))) | add(white(box(0.07,0.01,0.2,at=(0.03,-0.018,1.83)) | add(box(0.12,0.01,0.03,at=(-0.02,-0.018,1.95)))))
+def hosebox(s=1) = red(box(0.75,0.24,1.0,at=(0,-0.12,1.15)) | bevel("all",0.012)) | add(white(box(0.5,0.01,0.1,at=(0,-0.245,1.5))))
+  | add(dark(box(0.03,0.03,0.14,at=(0.3,-0.25,1.15)) | add(cyl(0.07,0.03,segs=18,axis=y,at=(-0.18,-0.25,1.0)))))
+def door(s=1) = steel(box(1.16,0.1,2.26,at=(0,-0.03,1.13)) | cut(box(1.0,0.4,2.18,at=(0,0,1.09))))
+  | add(mat(box(0.98,0.04,2.16,at=(0,-0.03,1.08)),"bd_door",color=(0.16,0.42,0.33),roughness=0.45))
+  | add(dark(box(0.7,0.05,0.05,at=(0,-0.075,1.02)) | add(box(0.3,0.012,0.45,at=(0.22,-0.055,1.6)))))
+  | add(mat(box(0.62,0.05,0.22,at=(0,-0.05,2.5)),"bd_exit",color=(0.05,0.55,0.25),roughness=0.4))
+  | add(white(text3d("EXIT",height=0.13,depth=0.01) | rot(90,0,0) | move(0,-0.08,2.5)))
+def panel(s=1) = white(box(0.9,0.28,1.9,at=(0,-0.14,1.05)) | bevel("all",0.012)) | add(dark(box(0.01,0.01,1.8,at=(0,-0.284,1.05)) | add(box(0.03,0.03,0.16,at=(0.07,-0.29,1.1))) | add(cyl(0.025,0.02,segs=12,axis=y,at=[(-0.3,-0.288,1.7),(-0.2,-0.288,1.7),(-0.1,-0.288,1.7)])))) 
+  | add(galv(cyl(0.03,2.55,segs=10,at=[(-0.25,-0.12,3.27),(-0.1,-0.12,3.27),(0.05,-0.12,3.27)])))
+
+# wall transforms: north = scene z -5.85 (looks to +z = -y), south, east, west
+n_cols = union([column() | move(-14.5+5*i,5.85,0) for i in range(7)])
+s_cols = union([column() | rot(0,0,180) | move(-14.5+5*i,-43.85,0) for i in range(7)])
+e_cols = union([column() | rot(0,0,-90) | move(20.85,1.5-5*i,0) for i in range(9)])
+w_cols = union([column() | rot(0,0,90) | move(-18.85,1.5-5*i,0) for i in range(7)])
+n_win = union([window() | move(-17+5*i,5.85,4.55) for i in range(8)])
+s_win = union([window() | rot(0,0,180) | move(-17+5*i,-43.85,4.55) for i in range(8)])
+e_win = union([window() | rot(0,0,-90) | move(20.85,-1-5*i,4.55) for i in range(9)])
+w_win = union([window() | rot(0,0,90) | move(-18.85,-1-5*i,4.55) for i in range(6)])
+
+# ring of services under the windows: red sprinkler main, blue air line, cable tray
+fire = red(tube([(-18.45,-30.5,4.0),(-18.45,5.45,4.0),(20.45,5.45,4.0),(20.45,-43.45,4.0),(-18.45,-43.45,4.0),(-18.45,-39,4.0)],r=0.065)) | smooth(45)
+air = blue(tube([(-18.45,-30.5,3.72),(-18.45,5.45,3.72),(20.45,5.45,3.72),(20.45,-43.45,3.72),(-18.45,-43.45,3.72),(-18.45,-39,3.72)],r=0.045)) | smooth(45)
+tray_n = galv(box(39.2,0.3,0.015,at=(1,5.62,3.4)) | add(box(39.2,0.015,0.08,at=[(1,5.77,3.44),(1,5.47,3.44)])))
+tray_e = galv(box(0.3,48.9,0.015,at=(20.62,-19,3.4)) | add(box(0.015,48.9,0.08,at=[(20.77,-19,3.44),(20.47,-19,3.44)])))
+tray_w = galv(box(0.3,36.2,0.015,at=(-18.62,-12.3,3.4)) | add(box(0.015,36.2,0.08,at=[(-18.77,-12.3,3.44),(-18.47,-12.3,3.44)])))
+cable_n = dark(box(39,0.05,0.035,at=[(1,5.7,3.43),(1,5.62,3.43),(1,5.54,3.43)]))
+cable_w = dark(box(0.05,36,0.035,at=[(-18.7,-12.3,3.43),(-18.62,-12.3,3.43),(-18.54,-12.3,3.43)]))
+drops = blue(cyl(0.03,2.5,segs=12,at=[(-12.2,5.6,2.45),(7.8,5.6,2.45),(-18.6,-6.5,2.45),(-18.6,-21.5,2.45)]) | add(box(0.1,0.1,0.16,at=[(-12.2,5.6,1.22),(7.8,5.6,1.22),(-18.6,-6.5,1.22),(-18.6,-21.5,1.22)])))
+
+# doors, switch panels, fire points
+door_n = door() | move(-16.7,5.85,0)
+door_s = door() | rot(0,0,180) | move(13,-43.85,0)
+door_w = door() | rot(0,0,90) | move(-18.85,-16,0)
+pan_n = union([panel() | move(-7.5,5.85,0), panel() | move(-6.5,5.85,0), panel() | move(-2.5,5.85,0)])
+pan_w = union([panel() | rot(0,0,90) | move(-18.85,-10.4,0), panel() | rot(0,0,90) | move(-18.85,-11.4,0)])
+fx_n = union([extinguisher() | move(-15.2,5.85,0), extinguisher() | move(3,5.85,0), extinguisher() | move(12,5.85,0)])
+fx_w = union([extinguisher() | rot(0,0,90) | move(-18.85,-5,0), extinguisher() | rot(0,0,90) | move(-18.85,-20.5,0), extinguisher() | rot(0,0,90) | move(-18.85,-31.6,0)])
+fx_s = union([extinguisher() | rot(0,0,180) | move(-7,-43.85,0), extinguisher() | rot(0,0,180) | move(3,-43.85,0), extinguisher() | rot(0,0,180) | move(11.6,-43.85,0)])
+fx_e = union([extinguisher() | rot(0,0,-90) | move(20.85,-6,0), extinguisher() | rot(0,0,-90) | move(20.85,-16,0), extinguisher() | rot(0,0,-90) | move(20.85,-26,0), extinguisher() | rot(0,0,-90) | move(20.85,-36,0)])
+hose = union([hosebox() | move(8.6,5.85,0), hosebox() | rot(0,0,90) | move(-18.85,-25.5,0), hosebox() | rot(0,0,180) | move(-2,-43.85,0)])
+
+# gate bollards
+bol = yellow(cyl(0.11,1.05,segs=20,at=[(-18.2,-32.1,0.5),(-18.2,-37.6,0.5)]) | add(sphere(0.11,at=[(-18.2,-32.1,1.02),(-18.2,-37.6,1.02)]))) | smooth(45)
+bolb = dark(cyl(0.113,0.14,segs=20,at=[(-18.2,-32.1,0.45),(-18.2,-37.6,0.45),(-18.2,-32.1,0.8),(-18.2,-37.6,0.8)])) | smooth(45)
+
+# floor markings (floor plane at -0.02): walkway along the boards, truck bay
+w_col = column() | rot(0,0,90) | move(-18.85,-41,0)
+lanes = yellow(box(0.1,44,0.012,at=[(9.6,-19,-0.012),(12.6,-19,-0.012)]))
+bay = yellow(box(12.5,0.1,0.012,at=[(-12,-32.5,-0.012),(-12,-37.2,-0.012)]))
+walk = white(box(2.8,0.42,0.012,at=[(11.1,-(1.5+0.85*i),-0.012) for i in range(5)]) | add(box(2.8,0.42,0.012,at=[(11.1,-(32+0.85*i),-0.012) for i in range(5)])))
+_arrow = white(extrude2d([(-0.14,-0.9),(0.14,-0.9),(0.14,0.2),(0.42,0.2),(0,0.9),(-0.42,0.2),(-0.14,0.2)],0,0.012)) | rot(0,0,180)
+arrows = union([_arrow | move(11.1,-10,-0.018), _arrow | move(11.1,-18,-0.018), _arrow | move(11.1,-26,-0.018)])

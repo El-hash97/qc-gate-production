@@ -238,6 +238,8 @@ export default function FinishingLine3D({
     for (const m of [room.wall, room.plinth]) surfaces.apply(m, 'wall', true);
     for (const m of [room.steel, room.shutter]) surfaces.apply(m, 'paint', true);
     scene.add(room.group);
+    // columns, windows, pipes, doors, fire points and floor markings
+    scene.add(loadProp('building', surfaces.applyModel));
     // workflow boards on the empty floor east of the line, Baritori end to Line Repair
     const boards = createWorkflowBoards(WORKFLOW_CARDS, 15.5, -3, 3.1);
     scene.add(boards.group);

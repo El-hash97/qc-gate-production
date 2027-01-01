@@ -31,7 +31,7 @@ export function surfaceKind(m: { name: string; metalness: number; transparent: b
   if (/avatar|rex_/i.test(m.name)) return 'cloth';
   if (/jalan|Material\.(028|044)$/i.test(m.name)) return 'concrete';
   if (/block|bc after/i.test(m.name)) return 'cast';
-  if (/Material\.023$/.test(m.name)) return 'wood';
+  if (/Material\.023$|deck/.test(m.name)) return 'wood';
   if (/steel|metal/i.test(m.name) || m.metalness > 0.9) return 'steel';
   return 'paint';
 }

@@ -21,6 +21,7 @@ import { stationDetail } from '@/utils/stationDetails';
 import { WORKFLOW_CARDS, cardRows } from '@/utils/workflowCards';
 import { createWorkflowBoards } from './workflowBoards';
 import { createSurfaces } from './surfaceNoise';
+import { WHEEL_R, makeForklift, makeTruck } from './vehicles';
 import { createPins, createTags } from './stationPins';
 import { PINS, type PinId } from '@/utils/stationPinData';
 import type { Theme } from '@/hooks/useTheme';
@@ -121,76 +122,6 @@ interface Props {
 }
 
 
-// Counterbalance forklift, forks pointing +x. Local origin = centre of the
-// wheelbase at ground level. `carriage` slides up the mast (its y = fork top
-// height); `wheels` spin as it drives.
-const WHEEL_R = { front: 0.32, rear: 0.25 };
-function makeForklift(): { group: THREE.Group; carriage: THREE.Group; wheels: THREE.Mesh[] } {
-  const g = new THREE.Group();
-  const mat = (color: number, extra: THREE.MeshStandardMaterialParameters = {}) =>
-    new THREE.MeshStandardMaterial({ color, ...extra });
-  const box = (parent: THREE.Object3D, size: [number, number, number], pos: [number, number, number], m: THREE.Material) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), m);
-    mesh.position.set(...pos);
-    parent.add(mesh);
-    return mesh;
-  };
-  const paint = mat(0xf97316); // forklift orange
-  const steel = mat(0x374151, { metalness: 0.5, roughness: 0.5 });
-  const black = mat(0x111827);
-
-  // chassis, hood over the engine, heavy rear counterweight
-  box(g, [1.7, 0.45, 1.05], [-0.15, 0.55, 0], paint);
-  box(g, [0.7, 0.3, 0.95], [-0.45, 0.92, 0], paint);
-  box(g, [0.38, 0.75, 1.1], [-0.9, 0.72, 0], steel);
-  // seat and steering wheel
-  box(g, [0.35, 0.08, 0.45], [-0.35, 1.11, 0], black);
-  box(g, [0.06, 0.45, 0.45], [-0.55, 1.33, 0], black);
-  const column = box(g, [0.05, 0.4, 0.05], [0.05, 1.05, 0], black);
-  column.rotation.z = -0.35;
-  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.02, 8, 20), black);
-  wheel.position.set(0.0, 1.25, 0);
-  wheel.rotation.set(Math.PI / 2, 0.6, 0);
-  g.add(wheel);
-  // overhead guard: four posts and a slatted roof
-  for (const [x, z] of [[-0.75, 0.47], [-0.75, -0.47], [0.3, 0.47], [0.3, -0.47]]) box(g, [0.05, 1.3, 0.05], [x, 1.42, z], steel);
-  box(g, [1.12, 0.05, 1.0], [-0.22, 2.08, 0], steel);
-  for (const z of [-0.25, 0, 0.25]) box(g, [1.05, 0.04, 0.06], [-0.22, 2.1, z], steel);
-  // amber beacon
-  box(g, [0.12, 0.1, 0.12], [-0.6, 2.17, 0], mat(0xfbbf24, { emissive: 0xf59e0b, emissiveIntensity: 0.8 }));
-  // mast: two uprights tied by cross members
-  for (const z of [0.32, -0.32]) box(g, [0.1, 2.3, 0.08], [0.62, 1.2, z], steel);
-  for (const y of [0.35, 1.3, 2.3]) box(g, [0.08, 0.08, 0.72], [0.62, y, 0], steel);
-
-  // carriage with load backrest and two forks; y = fork top height
-  const carriage = new THREE.Group();
-  carriage.position.set(0.7, 0.06, 0);
-  box(carriage, [0.06, 0.45, 0.9], [0, 0.2, 0], steel);
-  for (const z of [-0.3, -0.1, 0.1, 0.3]) box(carriage, [0.04, 0.55, 0.04], [0, 0.65, z], steel);
-  box(carriage, [0.04, 0.04, 0.9], [0, 0.92, 0], steel);
-  for (const z of [0.22, -0.22]) box(carriage, [1.0, 0.05, 0.12], [0.5, -0.025, z], steel);
-  g.add(carriage);
-
-  // tyres with grey hubs: big drive wheels under the mast, small steer wheels at the back
-  const wheels: THREE.Mesh[] = [];
-  const hubMat = mat(0x9ca3af);
-  for (const [x, z, r] of [
-    [0.4, 0.45, WHEEL_R.front], [0.4, -0.45, WHEEL_R.front],
-    [-0.75, 0.42, WHEEL_R.rear], [-0.75, -0.42, WHEEL_R.rear],
-  ] as const) {
-    const tyre = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.22, 20), black);
-    tyre.rotation.x = Math.PI / 2;
-    tyre.position.set(x, r, z);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.5, r * 0.5, 0.24, 6), hubMat);
-    tyre.add(hub);
-    g.add(tyre);
-    wheels.push(tyre);
-  }
-  return { group: g, carriage, wheels };
-}
-
-// Box truck, cab facing -x, open rear doors facing +x. Local origin = centre of
-// the cargo floor footprint at ground level; cargo floor sits at TRUCK_BED_Y.
 // Plastic pallet: slatted deck on nine feet and three runners, deck top at
 // `top`, `w` along x by `d` across. Red 1.2 x 1.0 m for the NG blocks, yellow
 // 1.6 x 1.25 m for the repair blocks (3 x 3).
@@ -214,60 +145,6 @@ function makePallet(
   }
   const slat = d / 6.25;
   for (let i = 0; i < 5; i++) box([w, 0.03, slat], [0, top - 0.015, -d / 2 + slat / 2 + i * (d - slat) / 4], red);
-  return g;
-}
-
-function makeTruck(): THREE.Group {
-  const g = new THREE.Group();
-  const mat = (color: number, extra: THREE.MeshStandardMaterialParameters = {}) =>
-    new THREE.MeshStandardMaterial({ color, ...extra });
-  const box = (size: [number, number, number], pos: [number, number, number], m: THREE.Material) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), m);
-    mesh.position.set(...pos);
-    g.add(mesh);
-    return mesh;
-  };
-  const white = mat(0xf3f4f6);
-  const cabPaint = mat(0x1d4ed8);
-  const dark = mat(0x1f2937);
-  const glass = mat(0x0f172a, { metalness: 0.4, roughness: 0.15 });
-  const grey = mat(0x9ca3af);
-
-  // chassis + bumper
-  box([6.2, 0.25, 1.9], [-0.9, 0.7, 0], dark);
-  box([0.15, 0.35, 2.3], [-4.05, 0.7, 0], dark);
-  // cab with windscreen, side windows and headlights
-  box([1.7, 1.9, 2.3], [-3.15, 1.75, 0], cabPaint);
-  box([0.05, 0.75, 1.9], [-4.01, 2.15, 0], glass);
-  box([0.9, 0.6, 0.04], [-3.3, 2.2, 1.16], glass);
-  box([0.9, 0.6, 0.04], [-3.3, 2.2, -1.16], glass);
-  box([0.06, 0.18, 0.4], [-4.02, 1.05, 0.85], mat(0xfde68a, { emissive: 0xfde68a, emissiveIntensity: 0.4 }));
-  box([0.06, 0.18, 0.4], [-4.02, 1.05, -0.85], mat(0xfde68a, { emissive: 0xfde68a, emissiveIntensity: 0.4 }));
-  // cargo box: floor, roof, walls; rear left open so the loaded blocks show
-  box([4.6, 0.1, 2.3], [0, TRUCK_BED_Y - 0.05, 0], grey);
-  box([4.6, 0.08, 2.3], [0, TRUCK_BED_Y + 2.2, 0], white);
-  box([4.6, 2.2, 0.06], [0, TRUCK_BED_Y + 1.1, 1.15], white);
-  box([4.6, 2.2, 0.06], [0, TRUCK_BED_Y + 1.1, -1.15], white);
-  box([0.06, 2.2, 2.3], [-2.3, TRUCK_BED_Y + 1.1, 0], white);
-  // company stripe on both sides
-  box([4.6, 0.25, 0.02], [0, TRUCK_BED_Y + 0.6, 1.19], cabPaint);
-  box([4.6, 0.25, 0.02], [0, TRUCK_BED_Y + 0.6, -1.19], cabPaint);
-  // rear doors swung fully open
-  box([1.15, 2.2, 0.05], [2.88, TRUCK_BED_Y + 1.1, 1.2], white);
-  box([1.15, 2.2, 0.05], [2.88, TRUCK_BED_Y + 1.1, -1.2], white);
-  // wheels: single front axle, dual rear axle
-  const wheelGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.3, 20);
-  const hubGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.32, 12);
-  const tyre = mat(0x111111);
-  for (const [x, z] of [[-3.15, 1.0], [-3.15, -1.0], [1.2, 1.0], [1.2, -1.0], [1.2, 0.68], [1.2, -0.68]]) {
-    const w = new THREE.Mesh(wheelGeo, tyre);
-    w.rotation.x = Math.PI / 2;
-    w.position.set(x, 0.45, z);
-    const hub = new THREE.Mesh(hubGeo, grey);
-    hub.rotation.x = Math.PI / 2;
-    hub.position.set(x, 0.45, z);
-    g.add(w, hub);
-  }
   return g;
 }
 
@@ -501,20 +378,20 @@ export default function FinishingLine3D({
 
 
 
-    const forklift = makeForklift();
+    const forklift = makeForklift(surfaces.applyModel);
     forklift.group.rotation.y = Math.PI; // parked facing the stub end
     forklift.group.position.set(FORKLIFT_HOME[0], 0, FORKLIFT_HOME[1]);
-    surfaces.applyModel(forklift.group);
     scene.add(forklift.group);
     // Past the gate the truck (and its load) is outside: cut away at the west wall.
     renderer.localClippingEnabled = true;
     const outside = [new THREE.Plane(new THREE.Vector3(1, 0, 0), -ROOM.x0)];
-    const truck = makeTruck();
-    truck.position.set(TRUCK_DOCK[0], 0, TRUCK_DOCK[1]);
-    truck.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) (obj.material as THREE.Material).clippingPlanes = outside;
+    const truck = makeTruck((root) => {
+      root.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) (obj.material as THREE.Material).clippingPlanes = outside;
+      });
+      surfaces.applyModel(root);
     });
-    surfaces.applyModel(truck);
+    truck.position.set(TRUCK_DOCK[0], 0, TRUCK_DOCK[1]);
     scene.add(truck);
 
     const blockBoxGeo = new THREE.BoxGeometry(...BLOCK_SIZE);
@@ -625,7 +502,7 @@ export default function FinishingLine3D({
       const fx = sim.forklift.pos[0] - forklift.group.position.x;
       const fz = sim.forklift.pos[1] - forklift.group.position.z;
       const along = fx * Math.cos(sim.forklift.heading) - fz * Math.sin(sim.forklift.heading);
-      forklift.wheels.forEach((w, i) => { w.rotation.y -= along / (i < 2 ? WHEEL_R.front : WHEEL_R.rear); });
+      forklift.wheels.forEach((w, i) => { w.rotation.z -= along / (i < 2 ? WHEEL_R.front : WHEEL_R.rear); });
       forklift.group.position.set(sim.forklift.pos[0], 0, sim.forklift.pos[1]);
       forklift.group.rotation.y = sim.forklift.heading;
       forklift.carriage.position.y = sim.forklift.forkY;
